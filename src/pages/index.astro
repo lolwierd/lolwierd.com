@@ -12,16 +12,20 @@ import SiteFooter from "../components/SiteFooter.astro";
       <SiteHeader />
 
       <div class="hero-copy">
-        <h1>i build systems<br />from the machine up.</h1>
+        <h1>i build systems<br />from the <em>machine</em> up.</h1>
         <p>
-          i work on CI infrastructure at <span class="hero-where">WarpBuild</span>. before that,
-          i spent three years at Excloud building a public cloud, from QEMU/KVM and
-          storage to the APIs and tools customers used.
+          i work on CI runners at <span class="hero-where">WarpBuild</span>. before that,
+          i spent three years building Excloud’s public cloud, from QEMU/KVM and storage to customer APIs.
         </p>
-        <a class="hero-action" href="#work">selected work ↓</a>
+        <a class="hero-action" href="#work">selected work<span aria-hidden="true">↓</span></a>
       </div>
     </div>
-    <button class="watch-sky" data-watch-sky>watch the sky ↗</button>
+    <button class="watch-sky" data-watch-sky>
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <path d="M1 6V1h5m4 0h5v5m0 4v5h-5m-4 0H1v-5" />
+      </svg>
+      watch the sky
+    </button>
   </header>
 
   <main class="reading-ground">
@@ -64,10 +68,10 @@ import SiteFooter from "../components/SiteFooter.astro";
 
             <p class="measurements">
               <span class="measurements-label">when i left, aug 2026</span>
-              <span>4,000+ accounts</span>
-              <span>380 active VMs</span>
-              <span>140 managed Postgres clusters</span>
-              <span>20+ internal services</span>
+              <span><strong>4,000+</strong> accounts</span>
+              <span><strong>380</strong> active VMs</span>
+              <span><strong>140</strong> managed Postgres clusters</span>
+              <span><strong>20+</strong> internal services</span>
             </p>
 
             <div class="prose">
@@ -103,61 +107,67 @@ import SiteFooter from "../components/SiteFooter.astro";
                   resize and failover, and a Karpenter cloud provider.
                 </dd>
               </div>
-              <div>
-                <dt>identity / objects</dt>
-                <dd>
-                  identity and account services: IMDS tokens, Valkey-backed caching, IAM
-                  authorization, encrypted secrets. also the S3-compatible object storage API with
-                  multipart uploads, presigned URLs and SigV4 checksums.
-                </dd>
-              </div>
-              <div>
-                <dt>managed data</dt>
-                <dd>
-                  managed Postgres and Kafka/Streams, using the compute and DNS services to provision
-                  nodes, replicas and brokers. this also covered topics, users and ACLs.
-                </dd>
-              </div>
-              <div>
-                <dt>networking</dt>
-                <dd>
-                  an AF_PACKET ARP/NDP proxy with BPF filtering, VLAN handling, rate limits, GARP and
-                  IPv6 DAD, plus authoritative DNS with AXFR, IXFR, TSIG and weighted records.
-                </dd>
-              </div>
-              <div>
-                <dt>shared libraries</dt>
-                <dd>
-                  Go libraries used by every service on the platform: an HTTP framework that generates
-                  OpenAPI 3.1 from Go types using reflection, shared error and domain types, and
-                  OpenTelemetry middleware.
-                </dd>
-              </div>
-              <div>
-                <dt>developer tools</dt>
-                <dd>
-                  code generation from the OpenAPI 3.1 specs of eight services, producing an SDK,
-                  a CLI with 20 command groups, and a Terraform provider with 30 resources and
-                  13 data sources.
-                </dd>
-              </div>
-              <div>
-                <dt>console / delivery</dt>
-                <dd>
-                  the Next.js console for compute, buckets, Streams, secrets, billing and security
-                  groups, with an authenticated instance terminal using Xterm and WebSockets. i also
-                  worked on ephemeral CI runners using Firecracker on our own hardware, usage-based
-                  billing, and the docs site.
-                </dd>
-              </div>
-              <div>
-                <dt>live migration</dt>
-                <dd>
-                  i rebuilt the disk migration tool with resumable sender and receiver sessions,
-                  checkpointing, pinned per-session TLS, heartbeats and idempotent thaw recovery.
-                </dd>
-              </div>
             </dl>
+
+            <details class="more-work">
+              <summary>networking, live migration and 5 more</summary>
+              <dl class="work-notes">
+                <div>
+                  <dt>identity / objects</dt>
+                  <dd>
+                    identity and account services: IMDS tokens, Valkey-backed caching, IAM
+                    authorization, encrypted secrets. also the S3-compatible object storage API with
+                    multipart uploads, presigned URLs and SigV4 checksums.
+                  </dd>
+                </div>
+                <div>
+                  <dt>managed data</dt>
+                  <dd>
+                    managed Postgres and Kafka/Streams, using the compute and DNS services to provision
+                    nodes, replicas and brokers. this also covered topics, users and ACLs.
+                  </dd>
+                </div>
+                <div>
+                  <dt>networking</dt>
+                  <dd>
+                    an AF_PACKET ARP/NDP proxy with BPF filtering, VLAN handling, rate limits, GARP and
+                    IPv6 DAD, plus authoritative DNS with AXFR, IXFR, TSIG and weighted records.
+                  </dd>
+                </div>
+                <div>
+                  <dt>shared libraries</dt>
+                  <dd>
+                    Go libraries used by every service on the platform: an HTTP framework that generates
+                    OpenAPI 3.1 from Go types using reflection, shared error and domain types, and
+                    OpenTelemetry middleware.
+                  </dd>
+                </div>
+                <div>
+                  <dt>developer tools</dt>
+                  <dd>
+                    code generation from the OpenAPI 3.1 specs of eight services, producing an SDK,
+                    a CLI with 20 command groups, and a Terraform provider with 30 resources and
+                    13 data sources.
+                  </dd>
+                </div>
+                <div>
+                  <dt>console / delivery</dt>
+                  <dd>
+                    the Next.js console for compute, buckets, Streams, secrets, billing and security
+                    groups, with an authenticated instance terminal using Xterm and WebSockets. i also
+                    worked on ephemeral CI runners using Firecracker on our own hardware, usage-based
+                    billing, and the docs site.
+                  </dd>
+                </div>
+                <div>
+                  <dt>live migration</dt>
+                  <dd>
+                    i rebuilt the disk migration tool with resumable sender and receiver sessions,
+                    checkpointing, pinned per-session TLS, heartbeats and idempotent thaw recovery.
+                  </dd>
+                </div>
+              </dl>
+            </details>
 
             <p class="stack">
               <span>Go</span><span>C</span><span>TypeScript</span><span>Swift</span><span>Python</span>
