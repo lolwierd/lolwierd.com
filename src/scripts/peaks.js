@@ -18,12 +18,14 @@ let current = null;
 
 function show(peak) {
   if (peak === current) return;
+  const hadFocus = next === document.activeElement || close === document.activeElement;
   current = peak;
   for (const { element } of peaks) element.hidden = element !== peak?.element;
   for (const element of intro) element.inert = !!peak;
   root.toggleAttribute("data-peaks", !!peak);
   open.hidden = watch.hidden = !!peak;
   next.hidden = close.hidden = !peak;
+  if (!peak && hadFocus) open.focus({ preventScroll: true });
   lightOn(peak && peak.spot);
   // The loop is stopped under reduced motion and by the word "still".
   window.__portfolioSky?.step();
@@ -36,10 +38,13 @@ function inPicture({ spot }) {
   return Math.max(...edges) > 0 && Math.min(...edges) < hero.clientWidth;
 }
 
-function step(direction) {
-  const visible = peaks.filter(inPicture);
-  const at = visible.indexOf(current);
-  show(visible.at((at + direction) % visible.length));
+function step(direction, order = peaks.filter(inPicture)) {
+  show(order.at((order.indexOf(current) + direction) % order.length));
+}
+
+// Left to right on screen, for the arrow keys. The photograph is mirrored.
+function acrossThePicture() {
+  return peaks.filter(inPicture).sort((a, b) => b.spot.x - a.spot.x);
 }
 
 open.addEventListener("click", () => {
@@ -47,26 +52,30 @@ open.addEventListener("click", () => {
   next.focus({ preventScroll: true });
 });
 next.addEventListener("click", () => step(1));
-close.addEventListener("click", () => {
-  show(null);
-  open.focus({ preventScroll: true });
-});
+close.addEventListener("click", () => show(null));
 
 // The mountains themselves are the other way in.
-hero.addEventListener("click", (event) => {
-  if (event.target.closest("a, button") || root.hasAttribute("data-sky-focus")) return;
+function peakUnder(event) {
+  if (event.target.closest("a, button") || root.hasAttribute("data-sky-focus")) return null;
   const bounds = hero.getBoundingClientRect();
   const x = event.clientX - bounds.left;
   const y = event.clientY - bounds.top;
-  const hit = peaks.find(({ spot }) => window.__portfolioSky?.covers(spot, x, y));
-  if (hit) show(hit);
+  return peaks.find(({ spot }) => window.__portfolioSky?.covers(spot, x, y));
+}
+
+hero.addEventListener("click", (event) => {
+  const peak = getSelection().isCollapsed && peakUnder(event);
+  if (peak) show(peak);
 });
+hero.addEventListener("pointermove", (event) => {
+  hero.style.cursor = peakUnder(event) ? "pointer" : "";
+}, { passive: true });
 
 document.addEventListener("keydown", (event) => {
-  if (!current) return;
+  if (!current || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.key === "Escape") show(null);
-  if (event.key === "ArrowRight") step(1);
-  if (event.key === "ArrowLeft") step(-1);
+  if (event.key === "ArrowRight") step(1, acrossThePicture());
+  if (event.key === "ArrowLeft") step(-1, acrossThePicture());
 });
 
 window.addEventListener("skyfocuschange", () => show(null));

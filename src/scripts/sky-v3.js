@@ -882,7 +882,9 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     var rx = (light.rx / crop.sw) * width;
     var ry = (light.ry / crop.sh) * state.drawHeight;
     var ink = state.dark ? "11, 16, 23" : "58, 72, 112";
-    var depth = state.dark ? 1 - kept * (1 - 0.4 * light.strength) : 0.8 * light.strength;
+    // A full moon lights the rest of the range too well to let it keep that much.
+    var night = Math.min(kept * (1 - 0.4 * light.strength), 1 - 0.7 * light.strength);
+    var depth = state.dark ? 1 - night : 0.8 * light.strength;
     var shade = ctx.createRadialGradient(0, 0, rx * 0.35, 0, 0, rx);
     shade.addColorStop(0, "rgba(" + ink + ", 0)");
     shade.addColorStop(0.55, "rgba(" + ink + ", " + (depth * 0.18).toFixed(3) + ")");

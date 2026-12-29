@@ -3,7 +3,7 @@
 const hero = document.querySelector('.hero');
 if (hero) {
   const root = document.documentElement;
-  const content = [...hero.querySelectorAll('.topbar,.hero-copy,.watch-sky')];
+  const content = [...hero.querySelectorAll('.topbar,.hero-copy,.hero-tools')];
   const ground = document.querySelector('main');
   const enter = document.querySelector('[data-watch-sky]');
   const exit = document.createElement('button');
@@ -24,12 +24,13 @@ if (hero) {
       content.forEach(n=>n.inert=false);
       if(ground) ground.inert=false;
       exit.hidden=true;
-      (previousFocus && previousFocus!==document.body ? previousFocus : enter)?.focus({preventScroll:true});
+      (previousFocus && previousFocus!==document.body && !previousFocus.hidden ? previousFocus : enter)?.focus({preventScroll:true});
       window.dispatchEvent(new Event('skywatchend'));
     }
     window.dispatchEvent(new Event('skyfocuschange'));
   }
-  enter?.addEventListener('click',()=>setFocus(true));
+  // Not on the second click of a double click that closed something else here.
+  enter?.addEventListener('click',e=>{if(e.detail<2)setFocus(true);});
   exit.addEventListener('click',()=>setFocus(false));
   window.addEventListener('skywatchstart',()=>setFocus(true));
   // A timed run is a finite piece of theatre: when it is over it gives the page
