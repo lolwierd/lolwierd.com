@@ -355,9 +355,12 @@ The photograph is tagged Annapurna I and Annapurna I is not in it. The skyline t
 matched against SRTM elevation data from 6,806 viewpoints around the circuit. One fits:
 28.7834 N, 83.9667 E, at Thorong High Camp, a 32 mm lens facing 88 degrees, with a
 median error of 4 pixels in 3,000. The next best place is three times worse. Names and
-heights are from OpenStreetMap at the coordinates that gives, except 5,670 m and
-5,885 m, which it does not have and which are read off the elevation data. Purbung's climbing history
-is from the American Alpine Journal, 2022 and 2024.
+heights are from the Survey Department of Nepal's 1:50,000 sheets 2884 01 and 2883 04
+(2001), at the coordinates that gives. Those sheets print a height and no name for the
+summits that go by a number here, and none turned up in the Himalayan Database, the
+government's list of peaks, GeoNames or Wikidata. 5,670 m is not on them and is read off the
+elevation data. Purbung's climbing history is from the American Alpine Journal, 2022 and
+2024, and Jinjang's from the Himalayan Database.
 
 ## Below the fold
 
