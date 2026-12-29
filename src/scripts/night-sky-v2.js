@@ -4,20 +4,18 @@
 import {
   clamp,
   smoothstep,
-  lerp,
+  randomBetween,
   hash,
+  starSeats,
   baseState,
-  listenMedia as listen,
+  addLayer,
   onFrame,
-  sceneNow
+  sceneNow,
+  motionMedia
 } from "./sky-shared.js";
 
 (function () {
-  "use strict";
-
-  var motionMedia = window.matchMedia("(prefers-reduced-motion: reduce)");
-  var reduced = motionMedia.matches;
-  var visible = !document.hidden;
+  var FIXED_TIME = 1400;
 
   var canvas = null;
   var ctx = null;
@@ -25,6 +23,7 @@ import {
   var stars = [];
   var last = 0;
   var tries = 0;
+  var resizeTimer = 0;
 
   var comet = {
     active: false,
@@ -37,95 +36,20 @@ import {
     dx: 1,
     dy: 0,
     distance: 0,
-    collisionDistance: 0,
     tail: 0,
     seed: 0,
     originIndex: -1,
     headRadius: 0
   };
 
-  function randomBetween(min, max) {
-    return min + Math.random() * (max - min);
-  }
-
-  function ensureCanvas() {
-    if (canvas) return;
-    canvas = document.createElement("canvas");
-    canvas.id = "night-sky-tune";
-    canvas.setAttribute("aria-hidden", "true");
-    Object.assign(canvas.style, {
-      position: "absolute",
-      inset: "0 auto auto 0",
-      zIndex: "0",
-      width: "100%",
-      height: "var(--hero-scene-height, 100svh)",
-      pointerEvents: "none",
-      display: "block"
-    });
-    (document.getElementById("sky-stage") || document.body).appendChild(canvas);
-    ctx = canvas.getContext("2d", { alpha: true });
-  }
-
-  // The same seats as sky-v3, so a comet leaves from a star that is already there.
+  // The same stars as sky-v3, so a comet leaves from one that is already there.
   function seedStars() {
-    stars = [];
-    if (!state || !state.dark) return;
-
-    var width = state.width;
-    var height = state.height;
-    var dpr = state.dpr;
+    if (!state.dark) return [];
     var count = state.cssWidth < state.cssHeight ? 108 : 168;
-    var seatCount = count + 24;
-    var seats = [];
-    var seed = width * 41 + height * 73 + 1901;
-    var minDistance = Math.sqrt((width * Math.max(1, state.ridgeTop)) / seatCount) * 0.33;
-    var guard = 0;
-
-    while (seats.length < seatCount && guard++ < seatCount * 1800) {
-      var x = Math.floor(hash(seed++) * width);
-      var maxY = Math.max(8 * dpr, state.skyline[x] - 34 * dpr);
-      if (maxY <= 10 * dpr) continue;
-
-      var vertical = hash(seed++);
-      if (hash(seed++) > 0.54) vertical *= vertical;
-      var y = Math.floor((0.04 + vertical * 0.88) * maxY);
-      var clear = true;
-
-      for (var i = 0; i < seats.length; i++) {
-        var dx = seats[i].x - x;
-        var dy = seats[i].y - y;
-        if (dx * dx + dy * dy < minDistance * minDistance) {
-          clear = false;
-          break;
-        }
-      }
-      if (!clear) continue;
-
-      var bright = hash(seed++) > 0.78;
-      var magnitude = bright ? 0.90 + hash(seed++) * 0.10 : 0.38 + hash(seed++) * 0.50;
-      var period = 1700 + hash(seed++) * 6800;
-      var phase = hash(seed++) * Math.PI * 2;
-      hash(seed++);
-      hash(seed++);
-      hash(seed++);
-      hash(seed++);
-      hash(seed++);
-
-      seats.push({
-        x: x,
-        y: y,
-        bright: bright,
-        magnitude: magnitude,
-        period: period,
-        phase: phase,
-        recoverStart: 0,
-        recoverEnd: 0
-      });
-    }
-
-    stars = seats.slice(0, count);
+    return starSeats(state, count + 24).slice(0, count);
   }
 
+  // From 0 to 1 as a star that a comet has used comes back.
   function recoveryFactor(star, now) {
     if (!star.recoverEnd || now >= star.recoverEnd) return 1;
     if (now < star.recoverStart) return 0;
@@ -137,12 +61,6 @@ import {
   }
 
   function maskSpentStars(now) {
-    if (!state.dark) return;
-
-    // This paints night over the star. On a sky still lit by twilight that is a black box.
-    var veil = typeof state.veil === "number" ? state.veil : 0;
-    if (veil > 0.04) return;
-
     var dpr = state.dpr;
     ctx.fillStyle = "#0b0e13";
 
@@ -165,10 +83,6 @@ import {
   }
 
   function drawRidgeClean() {
-    // Over twilight this would be a black outline along the ridge.
-    var veil = typeof state.veil === "number" ? state.veil : 0;
-    if (veil > 0.04) return;
-
     var depth = Math.ceil(20 * state.dpr);
     ctx.fillStyle = "#0b0e13";
     ctx.globalAlpha = 1;
@@ -182,8 +96,6 @@ import {
   }
 
   function drawStars(now) {
-    if (!state.dark || !stars.length) return;
-
     var dpr = state.dpr;
     var core = Math.max(1, Math.round(dpr));
     ctx.fillStyle = "#eee6d8";
@@ -267,7 +179,6 @@ import {
 
         if (x < 0 || x >= state.width || y < 0 || y >= state.height) {
           collision = distance;
-          kind = "screen";
           break;
         }
 
@@ -279,15 +190,12 @@ import {
         }
       }
 
-      var score = collision;
-      if (!best || score > best.score) {
-        best = { dx: dx, dy: dy, collision: collision, kind: kind, score: score };
+      if (!best || collision > best.collision) {
+        best = { dx: dx, dy: dy, collision: collision, kind: kind };
       }
 
       if (collision > state.width * 0.34) break;
     }
-
-    if (!best) return null;
 
     // Past the collision, so the tail follows the head behind the ridge.
     var followThrough = tail * (best.kind === "mountain" ? 0.92 : 1.05);
@@ -300,8 +208,6 @@ import {
   }
 
   function scheduleComet(now) {
-    if (!state || !state.dark || reduced || !stars.length) return;
-
     var originIndex = pickOriginStar(now);
     if (originIndex < 0) {
       scheduleNext(now, false);
@@ -311,11 +217,6 @@ import {
     var origin = stars[originIndex];
     var tail = randomBetween(0.15, 0.23) * state.width;
     var trajectory = traceTrajectory(origin, tail);
-    if (!trajectory) {
-      scheduleNext(now, false);
-      return;
-    }
-
     var mobile = state.cssWidth < 768;
     // Pixels a second. A crossing takes seven to nine seconds.
     var speed = randomBetween(mobile ? 75 : 105, mobile ? 105 : 145) * state.dpr;
@@ -329,7 +230,6 @@ import {
     comet.dx = trajectory.dx;
     comet.dy = trajectory.dy;
     comet.distance = trajectory.distance;
-    comet.collisionDistance = trajectory.collision;
     comet.tail = tail;
     comet.seed = Math.floor(Math.random() * 2147483647);
     comet.originIndex = originIndex;
@@ -337,15 +237,10 @@ import {
     comet.next = Infinity;
   }
 
-  function retireOriginStar(now) {
-    if (comet.originIndex < 0 || !stars[comet.originIndex]) return;
+  function finishComet(now) {
     var star = stars[comet.originIndex];
     star.recoverStart = now + randomBetween(18000, 52000);
     star.recoverEnd = star.recoverStart + randomBetween(9000, 18000);
-  }
-
-  function finishComet(now) {
-    retireOriginStar(now);
     comet.active = false;
     comet.originIndex = -1;
     scheduleNext(now, false);
@@ -358,8 +253,6 @@ import {
   }
 
   function drawLaunchStar(now) {
-    if (!comet.active || comet.originIndex < 0 || cometHasLaunched(now)) return;
-
     var progress = clamp((now - comet.start) / comet.launchDelay, 0, 1);
     var pulse = 0.5 + 0.5 * Math.sin(progress * Math.PI * 3.0);
     var unit = Math.max(1, Math.round(state.dpr));
@@ -375,15 +268,14 @@ import {
     ctx.fillRect(Math.round(comet.x0), Math.round(comet.y0 + unit), unit, unit);
   }
 
-  function skyPixel(x, y, margin) {
+  function skyPixel(x, y) {
     if (x < 0 || x >= state.width || y < 0 || y >= state.height) return false;
     var ix = clamp(Math.round(x), 0, state.width - 1);
-    return y < state.skyline[ix] - (margin || 0);
+    return y < state.skyline[ix];
   }
 
-  function drawCometHead(x, y, fade, now) {
+  function drawCometHead(x, y, fade) {
     var radius = comet.headRadius;
-    var seed = comet.seed + Math.floor(now / 90);
     var minX = Math.floor(x - radius * 1.35);
     var maxX = Math.ceil(x + radius * 1.35);
     var minY = Math.floor(y - radius * 1.35);
@@ -393,7 +285,7 @@ import {
 
     for (var py = minY; py <= maxY; py++) {
       for (var px = minX; px <= maxX; px++) {
-        if (!skyPixel(px, py, 0)) continue;
+        if (!skyPixel(px, py)) continue;
         var ox = (px - x) / radius;
         var oy = (py - y) / radius;
         var radial = Math.sqrt(ox * ox + oy * oy);
@@ -410,29 +302,25 @@ import {
       }
     }
 
-    if (skyPixel(x, y, 0)) {
+    if (skyPixel(x, y)) {
       ctx.globalAlpha = 0.98 * fade;
       ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
     }
   }
 
   function drawComet(now) {
-    if (!state.dark || !comet.active) return;
+    if (!comet.active) return;
 
     if (!cometHasLaunched(now)) {
       drawLaunchStar(now);
       return;
     }
 
-    var motionStart = comet.start + comet.launchDelay;
-    var elapsed = now - motionStart;
-    var progress = elapsed / comet.duration;
-
+    var progress = (now - (comet.start + comet.launchDelay)) / comet.duration;
     if (progress >= 1) {
       finishComet(now);
       return;
     }
-    if (progress < 0) return;
 
     // Only the start fades. It ends by passing behind the ridge or out of the frame.
     var fade = smoothstep(0, 0.025, progress);
@@ -442,17 +330,15 @@ import {
     var nx = -comet.dy;
     var ny = comet.dx;
     var dpr = state.dpr;
-    var step = 1;
-    var tailGrowth = smoothstep(0, 0.12, progress);
-    var visibleTail = comet.tail * tailGrowth;
+    var visibleTail = comet.tail * smoothstep(0, 0.12, progress);
 
     ctx.fillStyle = "#eee6d8";
 
-    for (var distance = 0; distance <= visibleTail; distance += step) {
+    for (var distance = 0; distance <= visibleTail; distance++) {
       var t = visibleTail ? distance / visibleTail : 0;
       var tx = Math.round(x - comet.dx * distance);
       var ty = Math.round(y - comet.dy * distance);
-      if (!skyPixel(tx, ty, 0)) continue;
+      if (!skyPixel(tx, ty)) continue;
 
       var taper = Math.pow(1 - t, 1.48);
       var alpha = fade * taper * (0.15 + (1 - t) * 0.70);
@@ -471,107 +357,90 @@ import {
           var ay = Math.round(ty + ny * spread);
           var bx = Math.round(tx - nx * spread);
           var by = Math.round(ty - ny * spread);
-          if (skyPixel(ax, ay, 0)) ctx.fillRect(ax, ay, 1, 1);
-          if (skyPixel(bx, by, 0)) ctx.fillRect(bx, by, 1, 1);
+          if (skyPixel(ax, ay)) ctx.fillRect(ax, ay, 1, 1);
+          if (skyPixel(bx, by)) ctx.fillRect(bx, by, 1, 1);
         }
       }
 
-      if (t < 0.58 && hash(comet.seed + Math.floor(distance) * 17) > 0.982) {
+      if (t < 0.58 && hash(comet.seed + distance * 17) > 0.982) {
         var fray = randomBetween(1.2, 2.8) * dpr;
-        var side = hash(comet.seed + Math.floor(distance) * 23) > 0.5 ? 1 : -1;
+        var side = hash(comet.seed + distance * 23) > 0.5 ? 1 : -1;
         var fx = Math.round(tx + nx * fray * side);
         var fy = Math.round(ty + ny * fray * side);
-        if (skyPixel(fx, fy, 0)) {
+        if (skyPixel(fx, fy)) {
           ctx.globalAlpha = alpha * 0.25;
           ctx.fillRect(fx, fy, 1, 1);
         }
       }
     }
 
-    drawCometHead(x, y, fade, now);
+    drawCometHead(x, y, fade);
   }
 
   function draw(now) {
-    if (!ctx || !state) return;
-
     // Everything else in the snapshot holds until the next build.
     var live = baseState();
-    if (live) {
-      state.veil = live.veil;
-      state.dark = live.dark;
-    }
+    state.veil = live.veil;
+    state.dark = live.dark;
 
     ctx.clearRect(0, 0, state.width, state.height);
     if (!state.dark) return;
 
-    drawRidgeClean();
-    maskSpentStars(now);
+    // These paint night over what is there. On a sky still lit by twilight that is a black
+    // line along the ridge, and a black box over every star a comet has used.
+    if (state.veil <= 0.04) {
+      drawRidgeClean();
+      maskSpentStars(now);
+    }
     drawStars(now);
     drawComet(now);
-    ctx.globalAlpha = 1;
   }
 
   function tick(now) {
-    if (!visible || reduced) return;
-    if (last && now - last < 1000 / 30) return;
+    if (!state || (last && now - last < 1000 / 30)) return;
     last = now;
-    if (state && state.dark && !comet.active && now >= comet.next) scheduleComet(now);
+    if (state.dark && !comet.active && now >= comet.next) scheduleComet(now);
     draw(now);
   }
 
   function build() {
     var next = baseState();
-    if (!next || !next.skyline) {
+    if (!next) {
       if (tries++ < 80) window.setTimeout(build, 80);
       return;
     }
 
-    ensureCanvas();
+    if (!canvas) {
+      canvas = addLayer("night-sky-tune", 0);
+      ctx = canvas.getContext("2d");
+    }
     tries = 0;
     state = next;
     canvas.width = state.width;
     canvas.height = state.height;
-    canvas.style.width = state.cssWidth + "px";
-    canvas.style.height = state.cssHeight + "px";
 
-    seedStars();
+    stars = seedStars();
     armFirstComet(sceneNow());
-    draw(reduced ? 1400 : sceneNow());
-
+    draw(motionMedia.matches ? FIXED_TIME : sceneNow());
     last = 0;
   }
 
   onFrame(tick);
   window.addEventListener("skyphasechange", build);
-  listen(motionMedia, function (event) {
-    reduced = event.matches;
-    build();
-  });
+  motionMedia.addEventListener("change", build);
 
   window.addEventListener("resize", function () {
-    window.clearTimeout(build._timer);
-    build._timer = window.setTimeout(build, 220);
+    window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(build, 220);
   }, { passive: true });
 
-  document.addEventListener("visibilitychange", function () {
-    visible = !document.hidden;
-  });
-
   window.__nightSkyTune = {
-    build: build,
     cometNow: function () {
-      if (!state || !state.dark || reduced || comet.active) return;
+      if (!state || !state.dark || motionMedia.matches || comet.active) return;
       scheduleComet(sceneNow());
     },
     state: function () {
-      return {
-        active: comet.active,
-        originIndex: comet.originIndex,
-        next: comet.next,
-        duration: comet.duration,
-        distance: comet.distance,
-        collisionDistance: comet.collisionDistance
-      };
+      return { active: comet.active };
     }
   };
 

@@ -6,9 +6,11 @@ import {
   clamp,
   smoothstep,
   lerp,
-  hashUnit as hash,
+  hashUnit,
   bayerThreshold,
   baseState,
+  addLayer,
+  cssColor,
   isNight,
   onSkyPhase,
   onFrame,
@@ -18,11 +20,19 @@ import {
   budget,
   motionMedia
 } from "./sky-shared.js";
-import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, drawBodyPulse, buildMoon, paintMoonSolids, drawMoon } from "./sky-effects.js";
+import {
+  drawSnow,
+  drawConstellations,
+  figureHits,
+  drawRidge,
+  drawBodyHalo,
+  drawBodyPulse,
+  buildMoon,
+  paintMoonSolids,
+  drawMoon
+} from "./sky-effects.js";
 
 (function () {
-  "use strict";
-
   var canvas = null;
   var ctx = null;
   var tries = 0;
@@ -33,8 +43,8 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
   var sunScene = null;
   var ridgeScene = null;
   var moonScene = null;
-  var sunPaused = false;
   var lastSunFrame = 0;
+  var redrawTimer = 0;
 
   var PALETTES = {
     day: { top: "#e2e7e5", horizon: "#ead7bb" },
@@ -44,77 +54,25 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
     night: { top: "#dadbe0", horizon: "#e4dbd4" }
   };
 
-  function rgb(hex) {
-    var value = hex.replace("#", "");
-    var number = parseInt(value, 16);
-    return {
-      r: (number >> 16) & 255,
-      g: (number >> 8) & 255,
-      b: number & 255
-    };
-  }
-
-  function color(value) {
-    return "rgb(" + value.r + "," + value.g + "," + value.b + ")";
-  }
-
   function mixColor(a, b, t) {
-    var left = rgb(a);
-    var right = rgb(b);
-    return color({
-      r: Math.round(lerp(left.r, right.r, t)),
-      g: Math.round(lerp(left.g, right.g, t)),
-      b: Math.round(lerp(left.b, right.b, t))
+    var from = parseInt(a.slice(1), 16);
+    var to = parseInt(b.slice(1), 16);
+    var channels = [16, 8, 0].map(function (shift) {
+      return Math.round(lerp((from >> shift) & 255, (to >> shift) & 255, t));
     });
+    return "rgb(" + channels.join(",") + ")";
+  }
+
+  function mixPalette(from, to, t) {
+    return { top: mixColor(from.top, to.top, t), horizon: mixColor(from.horizon, to.horizon, t) };
   }
 
   function palette(altitude) {
     if (altitude >= 12) return PALETTES.day;
-    if (altitude >= 0) {
-      var dayToGold = 1 - altitude / 12;
-      return {
-        top: mixColor(PALETTES.day.top, PALETTES.gold.top, dayToGold),
-        horizon: mixColor(PALETTES.day.horizon, PALETTES.gold.horizon, dayToGold)
-      };
-    }
-    if (altitude >= -6) {
-      var goldToCivil = -altitude / 6;
-      return {
-        top: mixColor(PALETTES.gold.top, PALETTES.civil.top, goldToCivil),
-        horizon: mixColor(PALETTES.gold.horizon, PALETTES.civil.horizon, goldToCivil)
-      };
-    }
-    if (altitude >= -12) {
-      var civilToNautical = (-altitude - 6) / 6;
-      return {
-        top: mixColor(PALETTES.civil.top, PALETTES.nautical.top, civilToNautical),
-        horizon: mixColor(PALETTES.civil.horizon, PALETTES.nautical.horizon, civilToNautical)
-      };
-    }
-
-    var nauticalToNight = clamp((-altitude - 12) / 8, 0, 1);
-    return {
-      top: mixColor(PALETTES.nautical.top, PALETTES.night.top, nauticalToNight),
-      horizon: mixColor(PALETTES.nautical.horizon, PALETTES.night.horizon, nauticalToNight)
-    };
-  }
-
-  function ensureCanvas() {
-    if (canvas) return;
-    canvas = document.createElement("canvas");
-    canvas.id = "twilight-sky";
-    canvas.setAttribute("aria-hidden", "true");
-    Object.assign(canvas.style, {
-      position: "absolute",
-      inset: "0 auto auto 0",
-      zIndex: "0",
-      width: "100%",
-      height: "var(--hero-scene-height, 100svh)",
-      pointerEvents: "none",
-      display: "block"
-    });
-    (document.getElementById("sky-stage") || document.body).appendChild(canvas);
-    ctx = canvas.getContext("2d", { alpha: true });
+    if (altitude >= 0) return mixPalette(PALETTES.day, PALETTES.gold, 1 - altitude / 12);
+    if (altitude >= -6) return mixPalette(PALETTES.gold, PALETTES.civil, -altitude / 6);
+    if (altitude >= -12) return mixPalette(PALETTES.civil, PALETTES.nautical, (-altitude - 6) / 6);
+    return mixPalette(PALETTES.nautical, PALETTES.night, clamp((-altitude - 12) / 8, 0, 1));
   }
 
   function clipSky(state) {
@@ -198,22 +156,22 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
     var motes = [];
 
     for (var i = 0; i < count; i++) {
-      var x = Math.round(hash(i * 5.13) * (state.width - 1));
+      var x = Math.round(hashUnit(i * 5.13) * (state.width - 1));
       var ridge = state.skyline[x];
-      if (!ridge || ridge <= 0 || ridge >= state.height) continue;
+      if (ridge <= 0 || ridge >= state.height) continue;
       motes.push({
         x: x,
         y: ridge - core,
-        rise: (28 + hash(i * 2.7) * 62) * dpr,
-        sway: (4 + hash(i * 9.1) * 13) * dpr,
-        period: 9000 + hash(i * 4.4) * 11000,
-        phase: hash(i * 1.9),
+        rise: (28 + hashUnit(i * 2.7) * 62) * dpr,
+        sway: (4 + hashUnit(i * 9.1) * 13) * dpr,
+        period: 9000 + hashUnit(i * 4.4) * 11000,
+        phase: hashUnit(i * 1.9),
         // Any stronger and they are the busiest thing in a warm sky.
-        alpha: night ? 0.065 + hash(i * 6.6) * 0.115 : 0.105 + hash(i * 6.6) * 0.16
+        alpha: night ? 0.065 + hashUnit(i * 6.6) * 0.115 : 0.105 + hashUnit(i * 6.6) * 0.16
       });
     }
 
-    ridgeScene = {
+    return {
       motes: motes,
       core: core,
       width: state.width,
@@ -223,7 +181,7 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
   }
 
   function renderRidge(now) {
-    if (!ridgeScene || motionMedia.matches) return;
+    if (motionMedia.matches) return;
     ctx.fillStyle = ridgeScene.tint;
 
     for (var i = 0; i < ridgeScene.motes.length; i++) {
@@ -244,8 +202,7 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
   var FLICKER_AMP = 0.15;
 
   function buildSun(state, altitude) {
-    sunScene = null;
-    if (altitude <= -0.83) return;
+    if (altitude <= -0.83) return null;
 
     var dpr = state.dpr;
     var radius = Math.round((state.portrait ? 30 : 44) * dpr);
@@ -290,17 +247,19 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
         // The disc is solid. None of it may flicker.
         var margin = density >= 0.98 ? 1 : density - bayer;
         if (margin > band) solid.push(cx, cy, alpha);
-        else if (margin > -band) marginal.push({ x: cx, y: cy, a: alpha, d: density, b: bayer, s: hash(cx * 0.37 + cy * 0.71) });
+        else if (margin > -band) {
+          marginal.push({ x: cx, y: cy, a: alpha, d: density, b: bayer, s: hashUnit(cx * 0.37 + cy * 0.71) });
+        }
       }
     }
 
-    sunScene = {
+    return {
       solid: solid,
       marginal: marginal,
       amp: amp,
       disc: { x: sunX, y: sunY, radius: radius },
       core: core,
-      accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#9d4429"
+      accent: cssColor("--accent", "#9d4429")
     };
   }
 
@@ -317,7 +276,7 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
   }
 
   function renderSun(now) {
-    if (!sunScene || !ctx) return;
+    if (!sunScene) return;
     var core = sunScene.core;
     var still = motionMedia.matches;
     ctx.fillStyle = sunScene.accent;
@@ -339,10 +298,10 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
     window.__skyBodies = {
       top: rect.top,
       left: rect.left,
-      sun: sunScene && sunScene.disc
+      sun: sunScene
         ? { x: sunScene.disc.x / scale, y: sunScene.disc.y / scale, r: sunScene.disc.radius / scale }
         : null,
-      moon: moonScene && moonScene.centre
+      moon: moonScene
         ? { x: moonScene.centre.x / scale, y: moonScene.centre.y / scale, r: moonScene.centre.r / scale }
         : null,
       // figureHits still holds the last dark frame's list by day.
@@ -350,33 +309,12 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
     };
   }
 
-  function skyDate() {
-    var api = window.__portfolioSky;
-    return api && api.clock ? api.clock() : new Date();
-  }
-
-  var accentCache = "";
-  var accentPhase = null;
-
-  function pageInk() {
-    return getComputedStyle(document.documentElement).getPropertyValue("--page").trim() || "#eee9df";
-  }
-
-  function accentInk() {
-    var phase = document.documentElement.dataset.sky;
-    if (phase !== accentPhase || !accentCache) {
-      accentPhase = phase;
-      accentCache = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#9d4429";
-    }
-    return accentCache;
-  }
-
   function moonInk(night) {
     return night ? "#e4dac8" : "#f7f1e4";
   }
 
   function renderScene(now) {
-    if (!base || !base.width || !base.height || !ctx) return;
+    if (!base) return;
     // Copying the whole sky is cheaper than tracking what moved.
     ctx.clearRect(0, 0, base.width, base.height);
     ctx.drawImage(base, 0, 0);
@@ -385,50 +323,42 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
     renderSun(now);
 
     var state = baseState();
-    if (!state) return;
-    if (state.dark) drawConstellations(ctx, state, skyDate(), effects.stars, effects.hovered);
+    if (state.dark) {
+      drawConstellations(ctx, state, window.__portfolioSky.clock(), effects.stars, effects.hovered);
+    }
     paintClouds(ctx, state, now);
     var sunDisc = sunScene && sunScene.disc;
     var moonDisc = moonScene && moonScene.centre;
     var moonTone = moonInk(state.dark);
-    var accent = accentInk();
 
     // The sun's is in the page colour, to cut through its own corona.
-    if (effects.bodyHover === "sun") drawBodyHalo(ctx, state, sunDisc, pageInk(), 1, now);
-    if (effects.bodyHover === "moon") drawBodyHalo(ctx, state, moonDisc, moonTone, 1, now);
+    if (effects.bodyHover === "sun") drawBodyHalo(ctx, state, sunDisc, cssColor("--page", "#eee9df"), now);
+    if (effects.bodyHover === "moon") drawBodyHalo(ctx, state, moonDisc, moonTone, now);
 
     if (effects.bodyPulse) {
-      var disc = effects.bodyPulse.kind === "sun" ? sunDisc : moonDisc;
-      var ink = effects.bodyPulse.kind === "sun" ? accent : moonTone;
-      if (!disc || !drawBodyPulse(ctx, state, disc, ink, effects.bodyPulse, now)) effects.bodyPulse = null;
+      var onSun = effects.bodyPulse.kind === "sun";
+      var disc = onSun ? sunDisc : moonDisc;
+      var ink = onSun ? cssColor("--accent", "#9d4429") : moonTone;
+      if (!drawBodyPulse(ctx, state, disc, ink, effects.bodyPulse, now)) effects.bodyPulse = null;
     }
 
     if (effects.snow) drawSnow(ctx, state, now);
     if (effects.ridge) drawRidge(ctx, state);
     publishBodies(state);
     budget.sunCells = sunScene ? sunScene.marginal.length : 0;
-    budget.wisps = ridgeScene ? ridgeScene.motes.length : 0;
+    budget.wisps = ridgeScene.motes.length;
   }
 
   function sunFrame(now) {
-    if (sunPaused) return;
     if (now - lastSunFrame < 1000 / 24) return;
     lastSunFrame = now;
     renderScene(now);
   }
 
-  function stopSunLoop() {
-    sunPaused = true;
-  }
-
-  function startSunLoop() {
-    sunPaused = false;
-  }
-
   function snapshotBase(state) {
     if (!base) {
       base = document.createElement("canvas");
-      baseCtx = base.getContext("2d", { alpha: true });
+      baseCtx = base.getContext("2d");
     }
     if (base.width !== state.width || base.height !== state.height) {
       base.width = state.width;
@@ -440,27 +370,24 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
 
   function draw() {
     var state = baseState();
-    if (!state || !state.skyline || !state.celestial || !state.celestial.sun) {
+    if (!state) {
       if (tries++ < 80) window.setTimeout(draw, 80);
       return;
     }
 
-    ensureCanvas();
+    if (!canvas) {
+      canvas = addLayer("twilight-sky", 0);
+      ctx = canvas.getContext("2d");
+    }
     tries = 0;
 
     if (canvas.width !== state.width || canvas.height !== state.height) {
       canvas.width = state.width;
       canvas.height = state.height;
-      canvas.style.width = state.cssWidth + "px";
-      canvas.style.height = state.cssHeight + "px";
     }
 
     invalidateClouds();
     ctx.clearRect(0, 0, state.width, state.height);
-    stopSunLoop();
-    sunScene = null;
-    ridgeScene = null;
-    moonScene = null;
 
     // In degrees, unlike older versions of suncalc.
     var altitude = state.celestial.sun.altitude;
@@ -469,40 +396,34 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
     var glowX = clamp(Math.round(state.celestial.sun.x), 0, state.width - 1);
 
     // The page turns at -6, but the sky fades until -18 and lets the stars out slowly.
-    var veil = typeof state.veil === "number" ? state.veil : (altitude > -6 ? 1 : clamp((altitude + 18) / 12, 0, 1));
-
-    if (veil > 0.01) {
+    if (state.veil > 0.01) {
       ctx.save();
       clipSky(state);
-      ctx.globalAlpha = veil;
+      ctx.globalAlpha = state.veil;
       drawDitheredSky(state, colors);
       drawAfterglow(state, altitude, glowX);
-
-      ctx.globalAlpha = 1;
       ctx.restore();
     }
 
-    buildRidge(state, night ? "#e4dac8" : colors.top, night);
+    ridgeScene = buildRidge(state, night ? "#e4dac8" : colors.top, night);
     moonScene = buildMoon(state);
-    buildSun(state, altitude);
+    sunScene = buildSun(state, altitude);
     paintSunSolids();
     paintMoonSolids(ctx, moonScene, moonInk(night));
     snapshotBase(state);
     renderScene(sceneNow());
-    startSunLoop();
   }
 
   function redrawSoon() {
-    window.clearTimeout(redrawSoon.timer);
-    redrawSoon.timer = window.setTimeout(draw, 180);
+    window.clearTimeout(redrawTimer);
+    redrawTimer = window.setTimeout(draw, 180);
   }
 
   onFrame(sunFrame);
   onSkyPhase(redrawSoon);
   window.addEventListener("skylayout", redrawSoon);
   window.addEventListener("skyclockstep", draw);
-  if (motionMedia.addEventListener) motionMedia.addEventListener("change", redrawSoon);
-  else if (motionMedia.addListener) motionMedia.addListener(redrawSoon);
+  motionMedia.addEventListener("change", redrawSoon);
   window.addEventListener("resize", redrawSoon, { passive: true });
 
   // sky-v3 stops while the tab is hidden, so by now the sun is out of date.

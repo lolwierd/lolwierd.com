@@ -1,15 +1,10 @@
 // Keeps the scene still while a phone's browser bars come and go, and lets it lag behind
 // the page on a scroll.
 
-import { onFrame, motionMedia, isCoarse } from "./sky-shared.js";
+import { onFrame, isCoarse } from "./sky-shared.js";
 
 (function () {
-  "use strict";
-
   var hero = document.querySelector(".hero");
-  if (!hero) return;
-
-  var root = document.documentElement;
   var last = null;
 
   function measure() {
@@ -23,12 +18,11 @@ import { onFrame, motionMedia, isCoarse } from "./sky-shared.js";
 
   function apply(next) {
     last = next;
-    root.style.setProperty("--hero-scene-height", next.height + "px");
+    document.documentElement.style.setProperty("--hero-scene-height", next.height + "px");
   }
 
   function layoutChanged(next) {
-    return !last ||
-      Math.abs(next.width - last.width) > 1 ||
+    return Math.abs(next.width - last.width) > 1 ||
       Math.abs(next.height - last.height) > 1 ||
       Math.abs(next.dpr - last.dpr) > 0.01;
   }
@@ -52,29 +46,23 @@ import { onFrame, motionMedia, isCoarse } from "./sky-shared.js";
     var next = measure();
     if (!layoutChanged(next)) return;
     apply(next);
-    if (window.__portfolioSky) window.__portfolioSky.build();
+    window.__portfolioSky.build();
   }).observe(hero);
 
   // The scene lags behind the scroll. Capped, so the ridge never climbs into the page.
   var DRIFT = 0.26;
+  var stage = document.getElementById("sky-stage");
   var scrolled = 0;
   var applied = -1;
 
   window.addEventListener("scroll", function () {
-    scrolled = window.scrollY || window.pageYOffset || 0;
+    scrolled = window.scrollY;
   }, { passive: true });
-
-  var stage = null;
 
   // Not on touch: iOS composites a full-screen layer badly during a scroll.
   onFrame(function () {
-    if (motionMedia.matches || isCoarse()) return;
-    if (!stage) {
-      stage = document.getElementById("sky-stage");
-      if (!stage) return;
-    }
-    var limit = (last ? last.height : window.innerHeight) * 0.42;
-    var shift = Math.round(Math.min(scrolled * DRIFT, limit));
+    if (isCoarse()) return;
+    var shift = Math.round(Math.min(scrolled * DRIFT, last.height * 0.42));
     if (shift === applied) return;
     applied = shift;
     // On the element. A custom property on :root restyles the whole document every frame.

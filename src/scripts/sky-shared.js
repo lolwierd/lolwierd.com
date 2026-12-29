@@ -1,6 +1,8 @@
 // What the layers of the sky share: maths, the phase of the day, the one animation loop
 // and its clock, and how the range is printed at night.
 
+export var VADODARA = { latitude: 22.3072, longitude: 73.1812 };
+
 export function clamp(value, min, max) {
   return value < min ? min : value > max ? max : value;
 }
@@ -12,6 +14,10 @@ export function smoothstep(a, b, value) {
 
 export function lerp(a, b, t) {
   return a + (b - a) * t;
+}
+
+export function randomBetween(min, max) {
+  return min + Math.random() * (max - min);
 }
 
 // For integers: grid coordinates and seeds.
@@ -31,6 +37,47 @@ export function hashUnit(n) {
   return v - Math.floor(v);
 }
 
+export function valueNoise(x, y, seed) {
+  var ix = Math.floor(x);
+  var iy = Math.floor(y);
+  var fx = x - ix;
+  var fy = y - iy;
+  var ux = fx * fx * (3 - 2 * fx);
+  var uy = fy * fy * (3 - 2 * fy);
+  return lerp(
+    lerp(hash2(ix, iy, seed), hash2(ix + 1, iy, seed), ux),
+    lerp(hash2(ix, iy + 1, seed), hash2(ix + 1, iy + 1, seed), ux),
+    uy
+  );
+}
+
+function fbm(x, y, seed, octaves) {
+  var value = 0;
+  var amplitude = 0.58;
+  var frequency = 1;
+  var total = 0;
+
+  for (var octave = 0; octave < octaves; octave++) {
+    value += valueNoise(x * frequency, y * frequency, seed + octave * 97) * amplitude;
+    total += amplitude;
+    frequency *= 2.03;
+    amplitude *= 0.47;
+  }
+
+  return value / total;
+}
+
+// Noise pushed around by more noise, so that it changes in place as time passes.
+export function warpedField(x, y, time, seed, octaves) {
+  var inner = fbm(x - time * 0.18, y + time * 0.11, seed, octaves);
+  return fbm(
+    x + inner * 0.72 + time * 0.16,
+    y + inner * 0.48 - time * 0.10,
+    seed + 211,
+    octaves
+  );
+}
+
 var BAYER_8 = [
   0,48,12,60,3,51,15,63,32,16,44,28,35,19,47,31,
   8,56,4,52,11,59,7,55,40,24,36,20,43,27,39,23,
@@ -46,9 +93,22 @@ export function bayerThreshold(x, y) {
 
 // sky-v3 owns the geometry. Null until it has laid out.
 export function baseState() {
-  return window.__portfolioSky && window.__portfolioSky.state
-    ? window.__portfolioSky.state()
-    : null;
+  return window.__portfolioSky ? window.__portfolioSky.state() : null;
+}
+
+// A canvas above sky-v3's. scene-stability.css places it and sets its size on the page.
+export function addLayer(id, zIndex) {
+  var canvas = document.createElement("canvas");
+  canvas.id = id;
+  canvas.setAttribute("aria-hidden", "true");
+  canvas.style.zIndex = zIndex;
+  document.getElementById("sky-stage").appendChild(canvas);
+  return canvas;
+}
+
+// One of the stylesheet's colours, as it is now.
+export function cssColor(name, fallback) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 }
 
 // Day and night follow the sun over Vadodara, not the visitor's theme. BaseLayout sets
@@ -67,8 +127,8 @@ export function setSkyPhase(phase) {
   var changed = root.dataset.sky !== phase;
   root.dataset.sky = phase;
 
-  var themeColor = document.querySelector('meta[name="theme-color"]');
-  if (themeColor) themeColor.setAttribute("content", phase === "night" ? "#0b0e13" : "#eee9df");
+  document.querySelector('meta[name="theme-color"]')
+    .setAttribute("content", phase === "night" ? "#0b0e13" : "#eee9df");
 
   if (changed) {
     markThemeShift();
@@ -89,18 +149,13 @@ export function markThemeShift() {
   }, 900);
 }
 
-export function listenMedia(media, handler) {
-  if (media.addEventListener) media.addEventListener("change", handler);
-  else if (media.addListener) media.addListener(handler);
-}
-
 export var motionMedia = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 // maxTouchPoints as well, because an iPad with a trackpad says it can hover.
-export var coarseMedia = window.matchMedia("(hover: none), (pointer: coarse)");
+var coarseMedia = window.matchMedia("(hover: none), (pointer: coarse)");
 
 export function isCoarse() {
-  return coarseMedia.matches || (navigator.maxTouchPoints || 0) > 0;
+  return coarseMedia.matches || navigator.maxTouchPoints > 0;
 }
 
 // For the stylesheet.
@@ -108,7 +163,7 @@ document.documentElement.dataset.pointer = isCoarse() ? "coarse" : "fine";
 
 // Nudges a dither threshold with slow noise, after dark.ronacher.eu. Nothing moves: only
 // the cells near their threshold flip.
-export var FLICKER_STEP = 900;
+var FLICKER_STEP = 900;
 
 export function flickerOffset(seed, now, amplitude) {
   var t = now / FLICKER_STEP + seed;
@@ -158,19 +213,13 @@ var callbacks = [];
 var raf = 0;
 
 // Painting a canvas during a scroll stutters on iOS, so the painters wait.
-var scrolling = 0;
+var scrolling = false;
 var scrollStop = 0;
 
 window.addEventListener("scroll", function () {
-  if (!scrolling) {
-    scrolling = 1;
-    document.documentElement.setAttribute("data-scrolling", "");
-  }
+  scrolling = true;
   window.clearTimeout(scrollStop);
-  scrollStop = window.setTimeout(function () {
-    scrolling = 0;
-    document.documentElement.removeAttribute("data-scrolling");
-  }, 180);
+  scrollStop = window.setTimeout(function () { scrolling = false; }, 180);
 }, { passive: true });
 
 function pump(now) {
@@ -251,7 +300,7 @@ document.addEventListener("visibilitychange", function () {
   else resume();
 });
 
-listenMedia(motionMedia, function () {
+motionMedia.addEventListener("change", function () {
   if (motionMedia.matches) halt();
   else resume();
 });
@@ -259,12 +308,60 @@ listenMedia(motionMedia, function () {
 // How bright the range is after dark, from the moon and what is left of twilight. A look,
 // not a measurement.
 export function terrainExposure(celestial) {
-  if (!celestial) return 0.22;
-  const moon = celestial.moon;
-  const moonlight = Math.pow(clamp(moon.fraction, 0, 1), 1.6)
-    * smoothstep(0, 45, moon.altitude);
-  const twilight = smoothstep(-18, -6, celestial.sun.altitude);
-  return clamp(0.22 + 0.70 * moonlight + 0.45 * twilight, 0.22, 0.92);
+  var twilight = smoothstep(-18, -6, celestial.sun.altitude);
+  return clamp(0.22 + 0.70 * moonlight(celestial.moon) + 0.45 * twilight, 0.22, 0.92);
+}
+
+export function moonlight(moon) {
+  return Math.pow(clamp(moon.fraction, 0, 1), 1.6) * smoothstep(0, 45, moon.altitude);
+}
+
+// Where the stars stand, for a state from sky-v3. The same every time for one size, so
+// night-sky-v2 can start a comet from a star that sky-v3 drew.
+export function starSeats(state, seatCount) {
+  var dpr = state.dpr;
+  var seats = [];
+  var seed = state.width * 41 + state.height * 73 + 1901;
+  var minDistance = Math.sqrt((state.width * Math.max(1, state.ridgeTop)) / seatCount) * 0.33;
+  var guard = 0;
+
+  while (seats.length < seatCount && guard++ < seatCount * 1800) {
+    var x = Math.floor(hash(seed++) * state.width);
+    var maxY = Math.max(8 * dpr, state.skyline[x] - 34 * dpr);
+    if (maxY <= 10 * dpr) continue;
+
+    var vertical = hash(seed++);
+    if (hash(seed++) > 0.54) vertical *= vertical;
+    var y = Math.floor((0.04 + vertical * 0.88) * maxY);
+    var clear = true;
+
+    for (var i = 0; i < seats.length; i++) {
+      var dx = seats[i].x - x;
+      var dy = seats[i].y - y;
+      if (dx * dx + dy * dy < minDistance * minDistance) {
+        clear = false;
+        break;
+      }
+    }
+    if (!clear) continue;
+
+    var bright = hash(seed++) > 0.78;
+    seats.push({
+      x: x,
+      y: y,
+      bright: bright,
+      magnitude: bright ? 0.90 + hash(seed++) * 0.10 : 0.38 + hash(seed++) * 0.50,
+      period: 1700 + hash(seed++) * 6800,
+      phase: hash(seed++) * Math.PI * 2,
+      breathePeriod: 9000 + hash(seed++) * 28000,
+      breatheOffset: hash(seed++) * 110000,
+      vanishPeriod: 26000 + hash(seed++) * 70000,
+      vanishOffset: hash(seed++) * 170000,
+      sparkle: bright ? 0.22 + hash(seed++) * 0.22 : 0.08 + hash(seed++) * 0.12
+    });
+  }
+
+  return seats;
 }
 
 export var SKY_THEMES = {

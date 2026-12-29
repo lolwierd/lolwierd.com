@@ -5,18 +5,14 @@
 import { onFrame, motionMedia } from "./sky-shared.js";
 
 (function () {
-  "use strict";
-
   var canvas = document.getElementById("sky");
-  var copy = document.querySelector(".hero-copy");
-  if (!canvas || !copy) return;
-
-  var parts = copy.querySelectorAll("h1, h2, p, .hero-action");
+  var parts = document.querySelectorAll(".hero-copy :is(h1, h2, p, .hero-action)");
   var range = document.createRange();
   // The corona and the moon's rim reach a little past the disc.
   var REACH = 6;
   var INTERVAL = 250;
   var last = -Infinity;
+  var timer = 0;
 
   function touches(body, origin, rect) {
     if (!body) return false;
@@ -55,8 +51,8 @@ import { onFrame, motionMedia } from "./sky-shared.js";
   // The loop does not run under reduced motion, but the bodies still move. twilight-sky
   // repaints 180ms after a layout.
   function checkSoon() {
-    window.clearTimeout(checkSoon.timer);
-    checkSoon.timer = window.setTimeout(check, 260);
+    window.clearTimeout(timer);
+    timer = window.setTimeout(check, 260);
   }
   window.addEventListener("skylayout", checkSoon);
   window.addEventListener("skyclockstep", checkSoon);

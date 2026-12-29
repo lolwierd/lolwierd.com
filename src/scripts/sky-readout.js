@@ -1,12 +1,11 @@
 // Point at the sun, the moon or a constellation and it says what it is and where.
 // Double-click the sun to run a day, or the moon to run a month.
 
-import { effects, motionMedia, isCoarse, sceneNow } from "./sky-shared.js";
+import { baseState, effects, motionMedia, isCoarse, sceneNow } from "./sky-shared.js";
 
 (function () {
-  "use strict";
-
-  var HIT_PAD = 26;
+  // How far outside a body still counts, in CSS pixels.
+  var HIT_PAD = motionMedia.matches ? 34 : 26;
   var el = null;
   var current = null;
   var hideTimer = 0;
@@ -14,7 +13,6 @@ import { effects, motionMedia, isCoarse, sceneNow } from "./sky-shared.js";
   var offsetLeft = 0;
   var offsetTop = 0;
   var hero = document.querySelector(".hero");
-  if (!hero) return;
 
   function node() {
     if (el) return el;
@@ -51,18 +49,12 @@ import { effects, motionMedia, isCoarse, sceneNow } from "./sky-shared.js";
     return "waning crescent";
   }
 
-  function state() {
-    var api = window.__portfolioSky;
-    return api && api.state ? api.state() : null;
-  }
-
   function describe(kind, figure) {
-    var s = state();
-    if (!s || !s.celestial) return null;
-    var when = window.__portfolioSky.clock ? window.__portfolioSky.clock() : new Date();
+    var celestial = baseState().celestial;
+    var when = window.__portfolioSky.clock();
 
     if (kind === "sun") {
-      var sun = s.celestial.sun;
+      var sun = celestial.sun;
       return {
         title: "the sun",
         facts: [
@@ -74,7 +66,7 @@ import { effects, motionMedia, isCoarse, sceneNow } from "./sky-shared.js";
     }
 
     if (kind === "moon") {
-      var moon = s.celestial.moon;
+      var moon = celestial.moon;
       return {
         title: "the moon",
         facts: [
@@ -94,8 +86,6 @@ import { effects, motionMedia, isCoarse, sceneNow } from "./sky-shared.js";
 
   function show(kind, figure, x, y, body) {
     var info = describe(kind, figure);
-    if (!info) return;
-
     var box = node();
     var lines = info.facts.map(function (f) {
       return "<span>" + f + "</span>";
@@ -191,7 +181,6 @@ import { effects, motionMedia, isCoarse, sceneNow } from "./sky-shared.js";
   var FIGURE_REACH = 42;
 
   function figureUnder(figures, x, y) {
-    if (!figures) return null;
     var best = null;
     var bestDist = FIGURE_REACH * FIGURE_REACH;
     for (var i = 0; i < figures.length; i++) {
@@ -210,7 +199,10 @@ import { effects, motionMedia, isCoarse, sceneNow } from "./sky-shared.js";
   }
 
   function onPoint(event) {
-    if (document.documentElement.hasAttribute("data-sky-focus")) { hide(); return; }
+    if (document.documentElement.hasAttribute("data-sky-focus")) {
+      hide();
+      return;
+    }
     var bodies = window.__skyBodies;
     if (!bodies) return;
 
@@ -289,8 +281,7 @@ import { effects, motionMedia, isCoarse, sceneNow } from "./sky-shared.js";
     var kind = bodyAt(event.clientX, event.clientY);
     if (!kind) return;
     event.preventDefault();
-    var selection = window.getSelection();
-    if (selection) selection.removeAllRanges();
+    window.getSelection().removeAllRanges();
     activate(kind);
   });
 
@@ -319,16 +310,13 @@ import { effects, motionMedia, isCoarse, sceneNow } from "./sky-shared.js";
     tapX = event.clientX;
     tapY = event.clientY;
   }, { passive: true });
+
   window.addEventListener("scroll", hide, { passive: true });
   window.addEventListener("skyfocuschange", hide);
 
-  if (el) el.addEventListener("pointerenter", keep);
-
-  // On touch, a tap anywhere else closes it.
+  // A click below the hero closes it.
   document.addEventListener("pointerdown", function (event) {
     if (el && el.contains(event.target)) return;
     if (!hero.contains(event.target)) hide();
   }, { passive: true });
-
-  if (motionMedia.matches) HIT_PAD = 34;
 })();

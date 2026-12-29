@@ -4,8 +4,6 @@
 import { isNight, effects, budget, motionMedia } from "./sky-shared.js";
 
 (function () {
-  "use strict";
-
   var CHEATS = [
     ["dawn / sunrise", "the sun coming up over vadodara"],
     ["blue", "the blue hour, before either of them"],
@@ -33,11 +31,7 @@ import { isNight, effects, budget, motionMedia } from "./sky-shared.js";
   var arrows = [];
   var KONAMI = "uuddlrlrba";
 
-  function sky() {
-    return window.__portfolioSky;
-  }
-
-  function say(text, dwell) {
+  function say(text) {
     if (!toast) {
       toast = document.createElement("p");
       toast.className = "sky-toast";
@@ -49,14 +43,12 @@ import { isNight, effects, budget, motionMedia } from "./sky-shared.js";
     window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(function () {
       toast.removeAttribute("data-visible");
-    }, dwell || 2400);
+    }, 2400);
   }
 
   function setClock(moment, message) {
-    var api = sky();
-    if (!api || !api.setClock) return;
     toTop();
-    api.setClock(moment);
+    window.__portfolioSky.setClock(moment);
     say(message);
   }
 
@@ -85,6 +77,7 @@ import { isNight, effects, budget, motionMedia } from "./sky-shared.js";
   }
 
   var dayRun = 0;
+  var monthRun = 0;
 
   // A step repaints the whole sky, which is too much for every frame.
   var DAY_MS = 30000;
@@ -94,32 +87,29 @@ import { isNight, effects, budget, motionMedia } from "./sky-shared.js";
   // minutes of it. So the run slows down through twilight, and a little at golden hour.
   var PACE_STOPS = 240;
 
-  function paceArc(api, arc) {
-    var weights = new Array(PACE_STOPS + 1);
-    var cumulative = new Array(PACE_STOPS + 1);
+  function paceArc(arc) {
+    var weights = [];
+    var cumulative = [0];
 
     for (var i = 0; i <= PACE_STOPS; i++) {
       var at = new Date(arc.from + (arc.to - arc.from) * (i / PACE_STOPS));
-      var altitude = api.sunAltitudeAt(at);
+      var altitude = window.__portfolioSky.sunAltitudeAt(at);
       var twilight = (altitude + 13.5) / 6;
       var golden = (altitude - 1) / 7;
       weights[i] = 0.04 + 1.4 * Math.exp(-twilight * twilight) + 0.35 * Math.exp(-golden * golden);
     }
 
     var total = 0;
-    cumulative[0] = 0;
     for (var j = 1; j <= PACE_STOPS; j++) {
       total += (weights[j - 1] + weights[j]) / 2;
       cumulative[j] = total;
     }
-    if (!total) return null;
     for (var k = 0; k <= PACE_STOPS; k++) cumulative[k] /= total;
     return cumulative;
   }
 
   // How far along the day the run is, given how much of its time it has spent.
   function arcAt(cumulative, spent) {
-    if (!cumulative) return spent;
     var lo = 0;
     var hi = PACE_STOPS;
     while (lo + 1 < hi) {
@@ -137,10 +127,8 @@ import { isNight, effects, budget, motionMedia } from "./sky-shared.js";
       say("birds want daylight. try 'noon'");
       return;
     }
-    if (window.__dayAtmosphere && window.__dayAtmosphere.birdNow) {
-      window.__dayAtmosphere.birdNow();
-      say("look up");
-    }
+    window.__dayAtmosphere.birdNow();
+    say("look up");
   }
 
   // Whether the run opened watch mode, and so should close it.
@@ -148,80 +136,73 @@ import { isNight, effects, budget, motionMedia } from "./sky-shared.js";
 
   // A run started during another keeps its answer. The mode is already open by then, and
   // asking again would strand the visitor in it.
-  function beginRun(handover) {
-    if (!handover) runOpenedWatch = !document.documentElement.hasAttribute("data-sky-focus");
+  function beginRun() {
+    if (!dayRun && !monthRun) {
+      runOpenedWatch = !document.documentElement.hasAttribute("data-sky-focus");
+    }
+    stopRuns();
     window.dispatchEvent(new Event("skywatchstart"));
   }
 
-  function endRun(api) {
-    api.setClock(null);
+  function stopRuns() {
+    window.clearInterval(dayRun);
+    window.clearInterval(monthRun);
+    dayRun = 0;
+    monthRun = 0;
+  }
+
+  function endRun() {
+    stopRuns();
+    window.__portfolioSky.setClock(null);
     say("back to the real hour");
     if (runOpenedWatch) window.dispatchEvent(new Event("skywatchfinish"));
   }
 
   function runTheDay() {
-    var handover = !!(dayRun || monthRun);
-    if (monthRun) { window.clearInterval(monthRun); monthRun = 0; }
-    var api = sky();
-    if (!api || !api.stepClock || !api.dayArc) return;
-    if (dayRun) window.clearInterval(dayRun);
-
-    beginRun(handover);
+    beginRun();
     toTop();
-    var arc = api.dayArc();
-    var pacing = api.sunAltitudeAt ? paceArc(api, arc) : null;
+    var arc = window.__portfolioSky.dayArc();
+    var pacing = paceArc(arc);
     var started = performance.now();
     say("a whole day, thirty seconds");
 
     dayRun = window.setInterval(function () {
       var t = (performance.now() - started) / DAY_MS;
       if (t >= 1) {
-        window.clearInterval(dayRun);
-        dayRun = 0;
-        endRun(api);
+        endRun();
         return;
       }
       var eased = t * t * (3 - 2 * t);
-      api.stepClock(new Date(arc.from + (arc.to - arc.from) * arcAt(pacing, eased)));
+      window.__portfolioSky.stepClock(new Date(arc.from + (arc.to - arc.from) * arcAt(pacing, eased)));
     }, STEP_MS);
   }
 
   // A day at a time, so the hour of the night stays the same and only the moon changes.
-  var monthRun = 0;
   var MONTH_STEPS = 30;
   var MONTH_MS = 8000;
 
   function runTheMonth() {
-    var handover = !!(dayRun || monthRun);
-    if (dayRun) { window.clearInterval(dayRun); dayRun = 0; }
-    var api = sky();
-    if (!api || !api.stepClock || !api.clock) return;
-    if (monthRun) window.clearInterval(monthRun);
-
-    beginRun(handover);
-    var from = api.clock().getTime();
+    beginRun();
+    var from = window.__portfolioSky.clock().getTime();
     var step = 0;
     say("a lunar month, eight seconds");
 
     monthRun = window.setInterval(function () {
       step++;
       if (step > MONTH_STEPS) {
-        window.clearInterval(monthRun);
-        monthRun = 0;
-        endRun(api);
+        endRun();
         return;
       }
-      api.stepClock(new Date(from + step * 86400000));
+      window.__portfolioSky.stepClock(new Date(from + step * 86400000));
     }, MONTH_MS / MONTH_STEPS);
   }
 
   window.addEventListener("skywatchend", function () {
-    window.clearInterval(dayRun); window.clearInterval(monthRun);
-    dayRun = 0; monthRun = 0;
-    var api = sky(); if (api && api.setClock) api.setClock(null);
+    stopRuns();
+    window.__portfolioSky.setClock(null);
   });
 
-  window.addEventListener("skyrunday", function () { runTheDay(); });
+  window.addEventListener("skyrunday", runTheDay);
   window.addEventListener("skyrunmonth", function () {
     if (!isNight()) {
       say("the month only shows in the dark. try 'night'");
@@ -246,12 +227,10 @@ import { isNight, effects, budget, motionMedia } from "./sky-shared.js";
     reset: function () { setClock(null, "back to the real hour"); },
 
     moon: function () {
-      var api = sky();
-      if (!api || !api.setClock) return;
       toTop();
-      api.setClock("moon");
+      window.__portfolioSky.setClock("moon");
       // For much of the month it is down all night.
-      say(api.moonUp && api.moonUp() ? "moonrise over vadodara" : "the moon is down tonight");
+      say(window.__portfolioSky.moonUp() ? "moonrise over vadodara" : "the moon is down tonight");
     },
 
     comet: function () {
@@ -260,10 +239,8 @@ import { isNight, effects, budget, motionMedia } from "./sky-shared.js";
         say("comets want a dark sky. try 'night'");
         return;
       }
-      if (window.__nightSkyTune && window.__nightSkyTune.cometNow) {
-        window.__nightSkyTune.cometNow();
-        say("watch the sky");
-      }
+      window.__nightSkyTune.cometNow();
+      say("watch the sky");
     },
 
     birb: putBirdUp,
@@ -308,9 +285,7 @@ import { isNight, effects, budget, motionMedia } from "./sky-shared.js";
       say(effects.ridge ? "the line everything else is measured from" : "ridge hidden");
     },
 
-    budget: function () {
-      toggleBudget();
-    }
+    budget: toggleBudget
   };
 
   var budgetPanel = null;
@@ -340,8 +315,8 @@ import { isNight, effects, budget, motionMedia } from "./sky-shared.js";
         "<dt>terrain cells lit</dt><dd>" + budget.terrainCells + "</dd>" +
         "<dt>corona cells</dt><dd>" + budget.sunCells + "</dd>" +
         "<dt>ridge wisps</dt><dd>" + budget.wisps + "</dd>" +
-        "<dt>saddle fog cells</dt><dd>" + (budget.poolCells || 0) + "</dd>" +
-        "<dt>birds aloft</dt><dd>" + (budget.birds || 0) + "</dd>" +
+        "<dt>saddle fog cells</dt><dd>" + budget.poolCells + "</dd>" +
+        "<dt>birds aloft</dt><dd>" + budget.birds + "</dd>" +
         "</dl>";
     };
     tick();

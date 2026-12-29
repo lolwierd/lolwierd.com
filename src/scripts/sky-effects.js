@@ -1,7 +1,7 @@
 // What twilight-sky.js draws over its cached sky: the moon, the constellations, the rings
 // around whatever is pointed at, and the extras that take a typed word.
 
-import { clamp, smoothstep, hashUnit, hash2, bayerThreshold, flickerOffset, effects } from "./sky-shared.js";
+import { clamp, smoothstep, hashUnit, hash2, bayerThreshold, flickerOffset, cssColor, VADODARA } from "./sky-shared.js";
 
 var flakes = null;
 var flakeKey = "";
@@ -101,19 +101,17 @@ var FIGURES = [
 ];
 
 var RAD = Math.PI / 180;
-var LAT = 22.3072;
-var LON = 73.1812;
 
 function localSiderealDegrees(date) {
   var d = date.valueOf() / 86400000 - 10957.5;
-  return (((18.697374558 + 24.06570982441908 * d) % 24) * 15 + LON + 360) % 360;
+  return (((18.697374558 + 24.06570982441908 * d) % 24) * 15 + VADODARA.longitude + 360) % 360;
 }
 
 // Equatorial to horizontal, in degrees.
 function altAz(raHours, decDegrees, lst) {
   var ha = (lst - raHours * 15) * RAD;
   var dec = decDegrees * RAD;
-  var lat = LAT * RAD;
+  var lat = VADODARA.latitude * RAD;
   var sinAlt = Math.sin(dec) * Math.sin(lat) + Math.cos(dec) * Math.cos(lat) * Math.cos(ha);
   var alt = Math.asin(clamp(sinAlt, -1, 1));
   var az = Math.atan2(
@@ -132,9 +130,6 @@ var VIEW_HALF = 105;
 
 function project(pos, state) {
   var offset = pos.az - VIEW_BEARING;
-  if (offset > 180) offset -= 360;
-  if (offset < -180) offset += 360;
-
   var quarter = (VIEW_WEST_X - VIEW_EAST_X) / 2;
   return {
     x: (0.5 + (offset / 90) * quarter) * state.width,
@@ -154,7 +149,6 @@ export function drawConstellations(ctx, state, date, highlight, hovered) {
   }
 
   var core = Math.max(1, Math.round(state.dpr));
-  var scale = state.dpr;
   figureHits = [];
   ctx.save();
 
@@ -162,12 +156,9 @@ export function drawConstellations(ctx, state, date, highlight, hovered) {
     var figure = FIGURES[f];
     var isHovered = hovered === figure.id;
     // Faint enough to be found rather than seen.
-    var lineAlpha = isHovered ? 0.5 : highlight ? 0.26 : 0.1;
-    var starAlpha = isHovered ? 1 : highlight ? 0.8 : 0.5;
-
+    ctx.globalAlpha = isHovered ? 0.5 : highlight ? 0.26 : 0.1;
     ctx.strokeStyle = "#8f9bb3";
     ctx.lineWidth = Math.max(1, state.dpr * (isHovered ? 0.9 : 0.7));
-    ctx.globalAlpha = lineAlpha;
 
     var seen = {};
     var pts = [];
@@ -177,26 +168,28 @@ export function drawConstellations(ctx, state, date, highlight, hovered) {
       for (var i = 0; i < run.length - 1; i++) {
         var a = points[run[i]];
         var b = points[run[i + 1]];
-        if (!a || !b || !a.up || !b.up) continue;
+        if (!a.up || !b.up) continue;
         if (a.y >= state.skyline[clamp(Math.round(a.x), 0, state.width - 1)]) continue;
         if (b.y >= state.skyline[clamp(Math.round(b.x), 0, state.width - 1)]) continue;
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
         ctx.stroke();
-        seen[run[i]] = a; seen[run[i + 1]] = b;
+        seen[run[i]] = a;
+        seen[run[i + 1]] = b;
       }
     }
 
-    ctx.globalAlpha = starAlpha;
+    ctx.globalAlpha = isHovered ? 1 : highlight ? 0.8 : 0.5;
     ctx.fillStyle = "#eee6d8";
     for (var key in seen) {
       var p = seen[key];
-      var sx = Math.round(p.x), sy = Math.round(p.y);
+      var sx = Math.round(p.x);
+      var sy = Math.round(p.y);
       if (sx < 0 || sx >= state.width) continue;
       ctx.fillRect(sx - core, sy, core * 3, core);
       ctx.fillRect(sx, sy - core, core, core * 3);
-      pts.push(sx / scale, sy / scale);
+      pts.push(sx / state.dpr, sy / state.dpr);
     }
 
     // Its stars, not a box around them: Scorpius is a third of the sky wide.
@@ -210,21 +203,20 @@ export function drawConstellations(ctx, state, date, highlight, hovered) {
   ctx.restore();
 }
 
-export var PULSE_MS = 620;
+var PULSE_MS = 620;
 
 // A dithered rim around the body under the pointer. Narrow and dense, or it is lost in
 // the sun's corona.
-export function drawBodyHalo(ctx, state, body, ink, strength, now) {
-  if (!body || strength <= 0.01) return;
+export function drawBodyHalo(ctx, state, body, ink, now) {
+  if (!body) return;
   var core = Math.max(1, Math.round(state.dpr));
   var inner = body.r * 1.02;
-  var outer = body.r * (1.02 + 0.16 * strength);
-  var step = core;
+  var outer = body.r * 1.18;
 
   ctx.save();
   ctx.fillStyle = ink;
-  for (var y = Math.floor(body.y - outer); y <= body.y + outer; y += step) {
-    for (var x = Math.floor(body.x - outer); x <= body.x + outer; x += step) {
+  for (var y = Math.floor(body.y - outer); y <= body.y + outer; y += core) {
+    for (var x = Math.floor(body.x - outer); x <= body.x + outer; x += core) {
       if (x < 0 || x >= state.width || y < 0 || y >= state.skyline[clamp(Math.round(x), 0, state.width - 1)]) continue;
       var dx = x - body.x;
       var dy = y - body.y;
@@ -232,7 +224,7 @@ export function drawBodyHalo(ctx, state, body, ink, strength, now) {
       if (d < inner || d > outer) continue;
       var band = 1 - (d - inner) / Math.max(1, outer - inner);
       if (hashUnit(x * 0.31 + y * 0.57 + Math.floor(now / 220)) > 0.35 + band * 0.55) continue;
-      ctx.globalAlpha = clamp((0.45 + band * 0.5) * strength, 0, 0.95);
+      ctx.globalAlpha = 0.45 + band * 0.5;
       ctx.fillRect(x, y, core, core);
     }
   }
@@ -241,7 +233,7 @@ export function drawBodyHalo(ctx, state, body, ink, strength, now) {
 
 // A ring travelling outward once, on a click. False once it is over.
 export function drawBodyPulse(ctx, state, body, ink, pulse, now) {
-  if (!body || !pulse) return false;
+  if (!body) return false;
   var t = (now - pulse.start) / PULSE_MS;
   if (t < 0 || t > 1) return false;
 
@@ -258,7 +250,7 @@ export function drawBodyPulse(ctx, state, body, ink, pulse, now) {
     var y = Math.round(body.y + Math.sin(angle) * radius);
     if (x < 0 || x >= state.width || y < 0 || y >= state.skyline[clamp(x, 0, state.width - 1)]) continue;
     if (hashUnit(i * 1.7 + Math.floor(now / 90)) > 0.72) continue;
-    ctx.globalAlpha = clamp(fade * 0.75, 0, 0.8);
+    ctx.globalAlpha = fade * 0.75;
     ctx.fillRect(x, y, core, core);
   }
   ctx.restore();
@@ -267,21 +259,18 @@ export function drawBodyPulse(ctx, state, body, ink, pulse, now) {
 
 // The skyline that everything else is measured from.
 export function drawRidge(ctx, state) {
-  var skyline = state.skyline;
-  if (!skyline) return;
-  var accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#9d4429";
-
   ctx.save();
-  ctx.strokeStyle = accent;
+  ctx.strokeStyle = cssColor("--accent", "#9d4429");
   ctx.lineWidth = Math.max(1, state.dpr);
   ctx.globalAlpha = 0.85;
   ctx.beginPath();
   var started = false;
   for (var x = 0; x < state.width; x++) {
-    var y = skyline[x];
+    var y = state.skyline[x];
     if (y <= 0 || y >= state.height) continue;
-    if (!started) { ctx.moveTo(x, y); started = true; }
-    else ctx.lineTo(x, y);
+    if (started) ctx.lineTo(x, y);
+    else ctx.moveTo(x, y);
+    started = true;
   }
   ctx.stroke();
   ctx.restore();
@@ -291,8 +280,8 @@ var MOON_BAND = 0.11;
 var MOON_AMP = 0.12;
 
 export function buildMoon(state) {
-  var moon = state.celestial && state.celestial.moon;
-  if (!moon || !moon.visible) return null;
+  var moon = state.celestial.moon;
+  if (!moon.visible) return null;
 
   var dpr = state.dpr;
   var core = Math.max(1, Math.round(dpr));
@@ -308,7 +297,6 @@ export function buildMoon(state) {
   var reveal = 1 - smoothstep(-4, 4, state.celestial.sun.altitude);
   if (reveal < 0.03) return null;
   var strength = 0.45 + reveal * 0.55;
-  var discStrength = strength;
 
   var solid = [];
   var marginal = [];
@@ -334,7 +322,7 @@ export function buildMoon(state) {
       var density = 1 - edge * 0.76;
       if (hash2(dx, dy, seed) < 0.035 + edge * 0.08) continue;
 
-      var alpha = (0.66 + (1 - edge) * 0.24) * discStrength;
+      var alpha = (0.66 + (1 - edge) * 0.24) * strength;
       var bayer = bayerThreshold(px / core, py / core);
       var margin = density >= 0.98 ? 1 : density - bayer;
 
@@ -379,7 +367,15 @@ export function buildMoon(state) {
     });
   }
 
-  return { solid: solid, marginal: marginal, aura: aura, core: core, width: state.width, skyline: state.skyline, centre: { x: x, y: y, r: radius } };
+  return {
+    solid: solid,
+    marginal: marginal,
+    aura: aura,
+    core: core,
+    width: state.width,
+    skyline: state.skyline,
+    centre: { x: x, y: y, r: radius }
+  };
 }
 
 export function paintMoonSolids(ctx, scene, ink) {

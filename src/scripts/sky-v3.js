@@ -13,10 +13,13 @@ import {
   onSkyPhase,
   setSkyPhase,
   markThemeShift,
-  listenMedia,
   onFrame,
   sceneNow,
   flickerOffset,
+  warpedField,
+  starSeats,
+  moonlight,
+  VADODARA,
   SKY_THEMES,
   TERRAIN_TIERS,
   atkinsonTiers,
@@ -24,19 +27,15 @@ import {
   terrainPaper,
   terrainExposure,
   budget,
-  effects,
   motionMedia
 } from "./sky-shared.js";
 import { lightAt } from "./mountain-light.js";
 import { drawShimmer, printRange } from "./terrain-colour.js";
 
 (function () {
-  "use strict";
-
   var canvas = document.getElementById("sky");
-  if (!canvas) return;
-
-  var ctx = canvas.getContext("2d", { alpha: true });
+  var ctx = canvas.getContext("2d");
+  var hero = document.querySelector(".hero");
   var plate = new Image();
   var buffer = document.createElement("canvas");
   var bufferCtx = buffer.getContext("2d", { willReadFrequently: true });
@@ -47,19 +46,14 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
   var SKYLINE_SOURCE = "/assets/annapurna-skyline.json?v=20261229b";
   var MAX_DPR = 2;
   var FIXED_TIME = 21437;
-  var VADODARA = { latitude: 22.3072, longitude: 73.1812 };
   var CELESTIAL_REFRESH_MS = 60000;
-
-  var THEMES = SKY_THEMES;
 
   var skylineData = null;
   var state = null;
-  var terrainImage = null;
 
   // Baked once per layout and drawn each frame: putImageData every frame is far slower.
-  var terrainCanvas = null;
+  var terrainCanvas = document.createElement("canvas");
   var terrainShape = null;
-  var terrainLight = 1;
   var terrainInk = [];
   var terrainFlickerAlpha = [];
 
@@ -112,62 +106,15 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
   var resizeTimer = 0;
   var lastDraw = 0;
   var reducedMotion = motionMedia.matches;
-  var visible = !document.hidden;
-
-  function valueNoise(x, y, seed) {
-    var ix = Math.floor(x);
-    var iy = Math.floor(y);
-    var fx = x - ix;
-    var fy = y - iy;
-    var ux = fx * fx * (3 - 2 * fx);
-    var uy = fy * fy * (3 - 2 * fy);
-    var a = hash2(ix, iy, seed);
-    var b = hash2(ix + 1, iy, seed);
-    var c = hash2(ix, iy + 1, seed);
-    var d = hash2(ix + 1, iy + 1, seed);
-    return lerp(lerp(a, b, ux), lerp(c, d, ux), uy);
-  }
-
-  function fbm(x, y, seed) {
-    var value = 0;
-    var amplitude = 0.58;
-    var frequency = 1;
-    var normalizer = 0;
-
-    for (var octave = 0; octave < 4; octave++) {
-      value += valueNoise(x * frequency, y * frequency, seed + octave * 97) * amplitude;
-      normalizer += amplitude;
-      frequency *= 2.03;
-      amplitude *= 0.47;
-    }
-
-    return normalizer ? value / normalizer : 0;
-  }
-
-  function warpedField(x, y, time, seed) {
-    var inner = fbm(x - time * 0.18, y + time * 0.11, seed);
-    return fbm(
-      x + inner * 0.72 + time * 0.16,
-      y + inner * 0.48 - time * 0.10,
-      seed + 211
-    );
-  }
 
   function theme() {
-    return isNight() ? THEMES.dark : THEMES.light;
-  }
-
-  function sourceCrop(targetW, targetH, portrait) {
-    return terrainCrop(plate.naturalWidth, plate.naturalHeight, targetW, targetH, portrait);
+    return isNight() ? SKY_THEMES.dark : SKY_THEMES.light;
   }
 
   // Drawn mirrored: the photograph's highest ground is on its left, where the writing
   // goes. The plate and the traces have to mirror together.
-  var MIRRORED = true;
-
   function sourceXAt(x, crop) {
-    var across = (x + 0.5) / width;
-    if (MIRRORED) across = 1 - across;
+    var across = 1 - (x + 0.5) / width;
     return crop.sx + across * crop.sw - 0.5;
   }
 
@@ -196,15 +143,14 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     return !!state && state.dark !== isNight();
   }
 
-  function bakeTerrain() {
-    if (!terrainCanvas) terrainCanvas = document.createElement("canvas");
+  function bakeTerrain(image) {
     terrainCanvas.width = width;
     terrainCanvas.height = height;
-    terrainCanvas.getContext("2d").putImageData(terrainImage, 0, 0);
+    terrainCanvas.getContext("2d").putImageData(image, 0, 0);
   }
 
   function makeDayTerrain(pixels, skyline, crop, bandTop, drawH) {
-    terrainImage = ctx.createImageData(width, height);
+    var image = ctx.createImageData(width, height);
     dayShimmer = printRange({
       pixels: pixels,
       width: width,
@@ -212,10 +158,10 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
       skyline: skyline,
       near: renderTrace(skylineData.near, crop, bandTop, drawH),
       spur: renderTrace(skylineData.spur, crop, bandTop, drawH),
-      image: terrainImage,
+      image: image,
       budget: TERRAIN_BUDGET
     });
-    bakeTerrain();
+    bakeTerrain(image);
   }
 
   function makeNightTerrain(luminance, skyline) {
@@ -226,18 +172,13 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     for (var y = 0; y < height; y++) {
       for (var x = 0; x < width; x++) {
         var i = y * width + x;
-        if (y < skyline[x]) {
-          paper[i] = 1;
-          continue;
-        }
-
-        paper[i] = terrainPaper(luminance[i]);
+        paper[i] = y < skyline[x] ? 1 : terrainPaper(luminance[i]);
       }
     }
 
     var dots = atkinsonTiers(paper, skyline, width, height);
-    terrainImage = ctx.createImageData(width, height);
-    var output = terrainImage.data;
+    var image = ctx.createImageData(width, height);
+    var output = image.data;
     var ramp = activeTheme.terrainRamp;
     var rampRed = [];
     var rampGreen = [];
@@ -252,7 +193,6 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
 
     var edgeDepth = Math.max(3, Math.round(4 * dpr));
     var seed = width * 13 + height * 29 + 701;
-
     var candidates = [];
 
     for (var index = 0; index < dots.length; index++) {
@@ -279,7 +219,6 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
       // the snow still.
       var tone = paper[index];
       var boundary = Math.floor(tone * TERRAIN_TIERS);
-      if (boundary >= TERRAIN_TIERS) boundary = TERRAIN_TIERS - 1;
       var edgeTone = (boundary + 0.5) / TERRAIN_TIERS;
       if (Math.abs(tone - edgeTone) < TERRAIN_BAND / TERRAIN_TIERS) {
         candidates.push(index, 0.78 + edgeMix * 0.22, boundary);
@@ -290,11 +229,11 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     var triples = candidates.length / 3;
     var step = Math.max(1, Math.ceil(triples / TERRAIN_BUDGET));
     var kept = Math.floor(triples / step);
-    terrainFlicker = kept ? {
+    terrainFlicker = {
       index: new Int32Array(kept),
       tone: new Float32Array(kept),
       boundary: new Uint8Array(kept)
-    } : null;
+    };
 
     var edgeSum = 0;
     for (var k = 0, c = 0; k < kept; k++, c += step) {
@@ -309,7 +248,7 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     }
 
     // One alpha for each tier, so that each goes down in a single fill.
-    var edgeAverage = kept ? edgeSum / kept : 1;
+    var edgeAverage = edgeSum / kept;
     terrainFlickerAlpha = [];
     terrainInk = [];
 
@@ -318,17 +257,15 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
       terrainInk[t] = ramp[t].ink;
     }
 
-    bakeTerrain();
+    bakeTerrain(image);
   }
 
   // Decides the loose cells again. One path a tier: a fill for every cell is far slower.
-  function flickerTerrain(now) {
-    if (!terrainFlicker) return;
+  function flickerTerrain(now, light) {
     var idx = terrainFlicker.index;
     var tone = terrainFlicker.tone;
     var boundary = terrainFlicker.boundary;
     var paths = [];
-    var drew = false;
 
     for (var i = 0; i < idx.length; i++) {
       // Without the nudge this is exactly the baked tier, for reduced motion.
@@ -345,19 +282,14 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
       var cell = idx[i];
       var y = (cell / width) | 0;
       paths[tier].rect(cell - y * width, y, 1, 1);
-      drew = true;
     }
-
-    if (!drew) return;
 
     for (var t = 0; t < TERRAIN_TIERS; t++) {
       if (!paths[t]) continue;
-      ctx.globalAlpha = terrainFlickerAlpha[t] * terrainLight;
+      ctx.globalAlpha = terrainFlickerAlpha[t] * light;
       ctx.fillStyle = terrainInk[t];
       ctx.fill(paths[t]);
     }
-
-    ctx.globalAlpha = 1;
   }
 
   function makeEdgeDots() {
@@ -403,7 +335,7 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
 
     for (var i = 0; i < edgeDots.length; i++) {
       var dot = edgeDots[i];
-      var field = warpedField(dot.x * 0.0021, dot.y * 0.0025 + dot.phase, t, 991);
+      var field = warpedField(dot.x * 0.0021, dot.y * 0.0025 + dot.phase, t, 991, 4);
       var longPulse = 0.5 + 0.5 * Math.sin(dot.phase + t * 0.28);
       var density = dot.envelope * (0.24 + field * 0.60 + longPulse * 0.16);
       if (density < dot.threshold * 0.60) continue;
@@ -427,22 +359,28 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     return frame * (0.80 - (clamp(altitude, -6, 90) / 90) * 0.70);
   }
 
-  function updateCelestial(date) {
+  // The hour a typed command has moved the scene to, in ms. Null follows the clock.
+  var clockOverride = null;
+  var twilightVeil = 1;
+
+  function skyNow() {
+    return clockOverride == null ? new Date() : new Date(clockOverride);
+  }
+
+  function updateSky() {
+    var date = skyNow();
     var sunPosition = SunCalc.getPosition(date, VADODARA.latitude, VADODARA.longitude);
     var moonPosition = SunCalc.getMoonPosition(date, VADODARA.latitude, VADODARA.longitude);
     var moonLight = SunCalc.getMoonIllumination(date);
     var sunTimes = SunCalc.getTimes(date, VADODARA.latitude, VADODARA.longitude);
-    var sunrise = sunTimes.sunrise && sunTimes.sunrise.getTime();
-    var sunset = sunTimes.sunset && sunTimes.sunset.getTime();
-    var daylightProgress = sunrise && sunset && sunset > sunrise
-      ? clamp((date.getTime() - sunrise) / (sunset - sunrise), 0, 1)
-      : clamp(sunPosition.azimuth / 360, 0, 1);
+    var sunrise = sunTimes.sunrise.getTime();
+    var sunset = sunTimes.sunset.getTime();
+    var daylightProgress = clamp((date.getTime() - sunrise) / (sunset - sunrise), 0, 1);
 
     celestial = {
       sun: {
         altitude: sunPosition.altitude,
         azimuth: sunPosition.azimuth,
-        visible: sunPosition.altitude > -6,
         x: width * (0.13 + daylightProgress * 0.74),
         y: projectAltitude(sunPosition.altitude)
       },
@@ -467,27 +405,17 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     // How much twilight is still painted over the night. The page turns at -6, the sky
     // goes on fading until -18.
     twilightVeil = celestial.sun.altitude > -6 ? 1 : clamp((celestial.sun.altitude + 18) / 12, 0, 1);
-    root_veil(twilightVeil);
-    document.documentElement.dataset.moonPhase = celestial.moon.phase.toFixed(3);
+    publishVeil();
   }
 
-  // The hour a typed command has moved the scene to, in ms. Null follows the clock.
-  var clockOverride = null;
-  var twilightVeil = 1;
-
-  function root_veil(value) {
+  // The hero sits on that fading sky, so the stylesheet has inks for each band of it.
+  function publishVeil() {
     var root = document.documentElement;
-    root.style.setProperty("--sky-veil", value.toFixed(3));
-    // The hero sits on that fading sky, so the stylesheet has inks for each band of it.
-    var band = value > 0.62 ? "lit" : value > 0.30 ? "edge" : value > 0.04 ? "dim" : "";
+    var band = twilightVeil > 0.62 ? "lit" : twilightVeil > 0.30 ? "edge" : twilightVeil > 0.04 ? "dim" : "";
     if (root.getAttribute("data-sky-veil") === (band || null)) return;
     if (band) root.setAttribute("data-sky-veil", band);
     else root.removeAttribute("data-sky-veil");
     markThemeShift();
-  }
-
-  function skyNow() {
-    return clockOverride == null ? new Date() : new Date(clockOverride);
   }
 
   // When the moon is highest over the next day while it is dark, trying the darkest sky
@@ -511,59 +439,13 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     return bestAlt > 3 ? best : null;
   }
 
-  function updateSky() {
-    updateCelestial(skyNow());
-  }
-
   function makeStars() {
     stars = [];
     wanderers = [];
     if (!state.dark) return;
 
     var count = state.portrait ? 108 : 168;
-    var seatCount = count + 24;
-    var seats = [];
-    var seed = width * 41 + height * 73 + 1901;
-    var minDistance = Math.sqrt((width * Math.max(1, state.ridgeTop)) / seatCount) * 0.33;
-    var guard = 0;
-
-    while (seats.length < seatCount && guard++ < seatCount * 1800) {
-      var x = Math.floor(hash(seed++) * width);
-      var maxY = Math.max(8 * dpr, state.skyline[x] - 34 * dpr);
-      if (maxY <= 10 * dpr) continue;
-
-      var vertical = hash(seed++);
-      if (hash(seed++) > 0.54) vertical *= vertical;
-      var y = Math.floor((0.04 + vertical * 0.88) * maxY);
-      var clear = true;
-
-      for (var i = 0; i < seats.length; i++) {
-        var dx = seats[i].x - x;
-        var dy = seats[i].y - y;
-        if (dx * dx + dy * dy < minDistance * minDistance) {
-          clear = false;
-          break;
-        }
-      }
-      if (!clear) continue;
-
-      var bright = hash(seed++) > 0.78;
-      seats.push({
-        x: x,
-        y: y,
-        size: 1,
-        bright: bright,
-        magnitude: bright ? 0.90 + hash(seed++) * 0.10 : 0.38 + hash(seed++) * 0.50,
-        period: 1700 + hash(seed++) * 6800,
-        phase: hash(seed++) * Math.PI * 2,
-        breathePeriod: 9000 + hash(seed++) * 28000,
-        breatheOffset: hash(seed++) * 110000,
-        vanishPeriod: 26000 + hash(seed++) * 70000,
-        vanishOffset: hash(seed++) * 170000,
-        sparkle: bright ? 0.22 + hash(seed++) * 0.22 : 0.08 + hash(seed++) * 0.12
-      });
-    }
-
+    var seats = starSeats(state, count + 24);
     stars = seats.slice(0, count);
     for (var w = 0; w < Math.min(7, seats.length - count - 7); w++) {
       wanderers.push({
@@ -621,27 +503,12 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     for (var w = 0; w < wanderers.length; w++) {
       var wanderer = wanderers[w];
       var phase = ((((now - wanderer.offset) % wanderer.period) + wanderer.period) % wanderer.period) / wanderer.period;
-      var oldAlpha = 1;
-      var newAlpha = 0;
-
-      if (phase < 0.62) {
-        oldAlpha = 1;
-      } else if (phase < 0.72) {
-        oldAlpha = 1 - smoothstep(0.62, 0.72, phase);
-      } else if (phase < 0.82) {
-        oldAlpha = 0;
-      } else {
-        oldAlpha = 0;
-        newAlpha = smoothstep(0.82, 1, phase);
-      }
-
-      drawOneStar(wanderer.first, now, oldAlpha);
-      drawOneStar(wanderer.second, now, newAlpha);
+      drawOneStar(wanderer.first, now, 1 - smoothstep(0.62, 0.72, phase));
+      drawOneStar(wanderer.second, now, smoothstep(0.82, 1, phase));
     }
   }
 
   function scheduleComet(now) {
-    if (!state.dark) return;
     var seed = Math.floor(now / 1000) + width * 3 + height * 5;
     var direction = hash(seed) > 0.5 ? 1 : -1;
 
@@ -657,13 +524,12 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
   }
 
   function drawComet(now) {
-    if (!state.dark || !comet.active) return;
+    if (!comet.active) return;
     var progress = (now - comet.start) / comet.duration;
     if (progress >= 1) {
       comet.active = false;
       return;
     }
-    if (progress < 0) return;
 
     var fade = smoothstep(0, 0.12, progress) * (1 - smoothstep(0.73, 1, progress));
     var x = lerp(comet.x0, comet.x1, progress);
@@ -688,7 +554,6 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
   }
 
   function scheduleSatellite(now) {
-    if (!state.dark) return;
     var seed = Math.floor(now / 1000) + width * 11 + height * 17;
     var direction = hash(seed) > 0.5 ? 1 : -1;
     satellite.active = true;
@@ -703,13 +568,12 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
   }
 
   function drawSatellite(now) {
-    if (!state.dark || !satellite.active) return;
+    if (!satellite.active) return;
     var progress = (now - satellite.start) / satellite.duration;
     if (progress >= 1) {
       satellite.active = false;
       return;
     }
-    if (progress < 0) return;
 
     var x = Math.round(lerp(satellite.x0, satellite.x1, progress));
     var y = Math.round(lerp(satellite.y0, satellite.y1, progress));
@@ -728,7 +592,7 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
   // overlay, so the snow takes the light and shadowed rock only takes the hue.
   function drawAlpenglow() {
     // After dark the moon sets the exposure instead.
-    if (!terrainShape || state.dark) return;
+    if (state.dark) return;
 
     var altitude = celestial.sun.altitude;
     var glow = (1 - smoothstep(0, 6, altitude)) * smoothstep(-8, -2, altitude);
@@ -736,8 +600,6 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
 
     var top = state.ridgeTop;
     var span = height - top;
-    if (span <= 0) return;
-
     var shadowLine = lerp(top, height, smoothstep(-6, 6, altitude));
     var at = clamp((shadowLine - top) / span, 0.04, 0.96);
 
@@ -781,8 +643,7 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
   ];
 
   function screenXOf(sourceX, crop) {
-    var across = (sourceX + 0.5 - crop.sx) / crop.sw;
-    if (MIRRORED) across = 1 - across;
+    var across = 1 - (sourceX + 0.5 - crop.sx) / crop.sw;
     return across * width - 0.5;
   }
 
@@ -832,16 +693,10 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     var night = 1 - smoothstep(-13, -7, celestial.sun.altitude);
     if (night <= 0.01) return;
 
-    // A full moon washes them out a little, on the same curve as terrainExposure.
-    var moon = celestial.moon;
-    var moonlight = Math.pow(clamp(moon.fraction, 0, 1), 1.6) * smoothstep(0, 45, moon.altitude);
-    night *= lerp(1, 0.62, moonlight);
+    // A full moon washes them out a little.
+    night *= lerp(1, 0.62, moonlight(celestial.moon));
 
     var crop = state.crop;
-    var bandTop = state.bandTop;
-    var drawH = state.drawHeight;
-    if (!crop || !crop.sh || !drawH) return;
-
     var core = Math.max(1, Math.round(dpr));
     var halo = core * 6;
 
@@ -873,81 +728,65 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
   }
 
   function drawFrame(now) {
-    if (!state || !terrainCanvas) return;
-    ctx.globalAlpha = 1;
-    ctx.clearRect(0, 0, width, height);
+    if (!state) return;
     var ambient = state.dark ? terrainExposure(celestial) : 1;
     var light = lightAt(now);
-    terrainLight = light ? lerp(ambient, 1, light.strength) : ambient;
-    if (terrainShape) {
-      ctx.fillStyle = state.dark ? "#0b1017" : "#f3f0e8";
-      ctx.fill(terrainShape);
-    }
-    ctx.globalAlpha = terrainLight;
-    if (terrainCanvas) ctx.drawImage(terrainCanvas, 0, 0);
-    if (state.dark) flickerTerrain(now);
+    var exposed = light ? lerp(ambient, 1, light.strength) : ambient;
+    ctx.globalAlpha = 1;
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = state.dark ? "#0b1017" : "#f3f0e8";
+    ctx.fill(terrainShape);
+    ctx.globalAlpha = exposed;
+    ctx.drawImage(terrainCanvas, 0, 0);
+    if (state.dark) flickerTerrain(now, exposed);
     else if (!reducedMotion) drawShimmer(ctx, dayShimmer, width, now);
     ctx.globalAlpha = 1;
     drawAlpenglow();
-    if (light) shadeAround(light, ambient / terrainLight);
-    terrainLight = ambient;
-    ctx.globalAlpha = terrainLight;
+    if (light) shadeAround(light, ambient / exposed);
     drawEdge(now);
     ctx.globalAlpha = 1;
     drawLodges(now);
-    ctx.globalAlpha = terrainLight;
     drawStars(now);
     drawSatellite(now);
     drawComet(now);
-    ctx.globalAlpha = 1;
-    var shimmering = state.dark ? terrainFlicker && terrainFlicker.index : dayShimmer.cells;
-    budget.terrainCells = shimmering ? shimmering.length : 0;
+    budget.terrainCells = (state.dark ? terrainFlicker.index : dayShimmer.cells).length;
   }
 
   function layoutPlate() {
-    var hero = document.querySelector(".hero");
-    var bounds = hero && hero.getBoundingClientRect();
-    var cssW = bounds ? Math.round(bounds.width) : window.innerWidth;
-    var cssH = bounds ? Math.round(bounds.height) : window.innerHeight;
+    var bounds = hero.getBoundingClientRect();
+    var cssW = Math.round(bounds.width);
+    var cssH = Math.round(bounds.height);
 
     // A hidden or restoring pane measures nothing. Building at that size stretches a
     // single column across the frame, and no event is sure to follow, so ask again.
     if (cssW < 8 || cssH < 8) {
       onResize();
-      return false;
+      return;
     }
 
     dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
     width = Math.round(cssW * dpr);
     height = Math.round(cssH * dpr);
-    var frameBox = hero && hero.querySelector(".hero-frame");
-    var cssFrame = frameBox ? Math.min(cssH, Math.round(frameBox.getBoundingClientRect().height)) : cssH;
+    var frameBox = hero.querySelector(".hero-frame").getBoundingClientRect();
+    var cssFrame = Math.min(cssH, Math.round(frameBox.height));
     frame = Math.round(cssFrame * dpr);
 
     canvas.width = width;
     canvas.height = height;
-    canvas.style.width = cssW + "px";
-    canvas.style.height = cssH + "px";
     buffer.width = width;
     buffer.height = height;
-    bufferCtx.clearRect(0, 0, width, height);
-    bufferCtx.imageSmoothingEnabled = true;
-    bufferCtx.imageSmoothingQuality = "high";
 
     var portrait = cssW < cssFrame;
     var visibleBandH = Math.round(frame * (portrait ? 0.86 : 0.82));
     var overscan = Math.max(Math.round(frame * (portrait ? 0.14 : 0.10)), height - frame);
     var drawH = visibleBandH + overscan;
     var bandTop = frame - visibleBandH;
-    var crop = sourceCrop(width, drawH, portrait);
+    var crop = terrainCrop(plate.naturalWidth, plate.naturalHeight, width, drawH, portrait);
 
-    if (MIRRORED) {
-      bufferCtx.save();
-      bufferCtx.translate(width, 0);
-      bufferCtx.scale(-1, 1);
-    }
+    bufferCtx.imageSmoothingQuality = "high";
+    bufferCtx.translate(width, 0);
+    bufferCtx.scale(-1, 1);
     bufferCtx.drawImage(plate, crop.sx, crop.sy, crop.sw, crop.sh, 0, bandTop, width, drawH);
-    if (MIRRORED) bufferCtx.restore();
     var pixels = bufferCtx.getImageData(0, 0, width, height).data;
     var luminance = new Uint8Array(width * height);
 
@@ -1003,11 +842,10 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     // The stylesheet fades the scene up on this, and the copy waits for it.
     document.documentElement.setAttribute("data-scene-ready", "");
     window.dispatchEvent(new Event("skylayout"));
-    return true;
   }
 
   function tick(now) {
-    if (!state || reducedMotion || !visible || now - lastDraw < 1000 / 24) return;
+    if (!state || now - lastDraw < 1000 / 24) return;
     lastDraw = now;
 
     if (Date.now() - lastCelestialUpdate >= CELESTIAL_REFRESH_MS) {
@@ -1026,15 +864,11 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
   }
 
   function build() {
-    if (!plate.complete || !plate.naturalWidth || !skylineData) return;
-    layoutPlate();
+    if (skylineData) layoutPlate();
   }
 
   // A pane being restored measures zero for a frame or two and sends no resize event.
-  if (window.ResizeObserver) {
-    var watched = document.querySelector(".hero");
-    if (watched) new window.ResizeObserver(onResize).observe(watched);
-  }
+  new ResizeObserver(onResize).observe(hero);
 
   function onResize() {
     window.clearTimeout(resizeTimer);
@@ -1044,10 +878,9 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
   // A ResizeObserver fires once on being attached, and a phase change can follow a
   // layout that already took it into account.
   function rebuild() {
-    var hero = document.querySelector(".hero");
-    var bounds = hero && hero.getBoundingClientRect();
+    var bounds = hero.getBoundingClientRect();
     if (
-      state && bounds &&
+      state &&
       Math.round(bounds.width) === state.cssWidth &&
       Math.round(bounds.height) === state.cssHeight &&
       Math.min(window.devicePixelRatio || 1, MAX_DPR) === state.dpr &&
@@ -1060,22 +893,20 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     window.setTimeout(rebuild, 0);
   });
 
-  listenMedia(motionMedia, function (event) {
-    reducedMotion = event.matches;
+  motionMedia.addEventListener("change", function () {
+    reducedMotion = motionMedia.matches;
     build();
   });
 
   window.addEventListener("resize", onResize, { passive: true });
-  document.addEventListener("visibilitychange", function () {
-    visible = !document.hidden;
-  });
 
   onFrame(tick);
 
   window.__portfolioSky = {
     build: build,
-    step: function (now) {
-      drawFrame(reducedMotion ? FIXED_TIME : now == null ? sceneNow() : now);
+    // Draw one frame now, for when the loop is stopped.
+    step: function () {
+      drawFrame(reducedMotion ? FIXED_TIME : sceneNow());
     },
     // Where a point of the photograph is, in the hero's css pixels.
     place: function (sourceX, sourceY) {
@@ -1097,7 +928,7 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     },
     clock: skyNow,
     moonUp: function () {
-      return !!(celestial && celestial.moon && celestial.moon.visible);
+      return celestial.moon.visible;
     },
     // Cheap enough to animate: it only prints the plate again when day turns to night.
     stepClock: function (date) {
@@ -1124,9 +955,8 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     dayArc: function () {
       var base = new Date();
       var times = SunCalc.getTimes(base, VADODARA.latitude, VADODARA.longitude);
-      var from = times.sunrise ? times.sunrise.getTime() - 40 * 60000 : base.getTime();
-      var moon = bestMoonMoment(base);
-      var to = (moon || times.nadir || base).getTime() + 75 * 60000;
+      var from = times.sunrise.getTime() - 40 * 60000;
+      var to = (bestMoonMoment(base) || times.nadir).getTime() + 75 * 60000;
       if (to <= from) to = from + 18 * 3600000;
       return { from: from, to: to };
     },
@@ -1142,8 +972,7 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
       else if (moment === "night" || moment === "moon") target = bestMoonMoment(base) || times.nadir;
       else if (moment === "noon") target = times.solarNoon;
       // The sun is about 9 degrees down here.
-      else if (moment === "blue") target = times.sunrise ? new Date(times.sunrise.getTime() - 40 * 60000) : null;
-      else if (moment instanceof Date) target = moment;
+      else if (moment === "blue") target = new Date(times.sunrise.getTime() - 40 * 60000);
 
       clockOverride = target ? target.getTime() : null;
       updateSky();
@@ -1151,60 +980,10 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
       // The layers cache by phase, and noon to dusk is no change of phase.
       window.dispatchEvent(new Event("skyphasechange"));
       drawFrame(reducedMotion ? FIXED_TIME : sceneNow());
-      return clockOverride;
     },
-    cometNow: function (now) {
-      var time = reducedMotion ? FIXED_TIME : now == null ? sceneNow() : now;
-      if (state && state.dark) scheduleComet(time);
-      drawFrame(time);
-    },
-    satelliteNow: function (now) {
-      var time = reducedMotion ? FIXED_TIME : now == null ? sceneNow() : now;
-      if (state && state.dark) scheduleSatellite(time);
-      drawFrame(time);
-    },
+
     state: function () {
-      if (!state) return null;
-      return {
-        width: state.width,
-        height: state.height,
-        cssWidth: state.cssWidth,
-        cssHeight: state.cssHeight,
-        dpr: state.dpr,
-        dark: state.dark,
-        portrait: state.portrait,
-        veil: twilightVeil,
-        skyline: state.skyline,
-        luminance: state.luminance,
-        ridgeTop: state.ridgeTop,
-        ridgeLow: state.ridgeLow,
-        edgeDots: edgeDots.length,
-        stars: stars.length,
-        wanderers: wanderers.length,
-        comet: { active: comet.active, next: comet.next },
-        satellite: { active: satellite.active, next: satellite.next },
-        celestial: celestial && {
-          sun: {
-            altitude: celestial.sun.altitude,
-            azimuth: celestial.sun.azimuth,
-            visible: celestial.sun.visible,
-            x: celestial.sun.x,
-            y: celestial.sun.y
-          },
-          moon: {
-            altitude: celestial.moon.altitude,
-            azimuth: celestial.moon.azimuth,
-            visible: celestial.moon.visible,
-            fraction: celestial.moon.fraction,
-            phase: celestial.moon.phase,
-            waxing: celestial.moon.waxing,
-            x: celestial.moon.x,
-            y: celestial.moon.y,
-            limbAngle: celestial.moon.limbAngle
-          }
-        },
-        motion: { reduced: reducedMotion, visible: visible }
-      };
+      return state && Object.assign({ veil: twilightVeil, celestial: celestial }, state);
     }
   };
 

@@ -5,25 +5,34 @@
 import { createCloudField } from './sky-cloud-field.js';
 import { smoothstep, lerp, bayerThreshold, hash2, motionMedia, effects, terrainExposure } from './sky-shared.js';
 
-let skyPlate, skyBrush, landPlate, landBrush, landImage, landPixels, landDirty = null;
-let lastFrame = 0, lastBuild = -Infinity, elapsed = 0, signature = '';
+const skyPlate = document.createElement('canvas');
+const skyBrush = skyPlate.getContext('2d');
+const landPlate = document.createElement('canvas');
+const landBrush = landPlate.getContext('2d');
+let landImage = null;
+let landPixels = null;
+let landDirty = null;
+
+let lastFrame = 0;
+let lastBuild = -Infinity;
+let elapsed = 0;
+let signature = '';
 
 // CSS pixels to a cell of the density field.
 const CELL = 2;
 // Dots across a cell on the land plate, for the pitch of the terrain. Isolated two-pixel
 // squares on dark rock look like lit LEDs.
 const LAND_SPLIT = 2;
+// Cloud on the range is thinned, so the ridge reads through it.
+const LAND_DENSITY = 0.42;
 
-// The share of the threshold that is ordered. All of it is a checkerboard at night, and
-// none of it is static.
+// How much of the threshold is ordered. At 1 the clouds are a checkerboard at night, and
+// at 0 they are television static.
 const LATTICE = 0.88;
 
 function threshold(x, y) {
   return bayerThreshold(x, y) * LATTICE + hash2(x, y, 9173) * (1 - LATTICE);
 }
-
-// Cloud on the range is thinned, so the ridge reads through it.
-const LAND_DENSITY = 0.42;
 
 const field = createCloudField();
 
@@ -38,15 +47,10 @@ export function paintClouds(ctx, state, now) {
   const high = 1 - night - low;
   const morning = sun.azimuth < 180;
   field.advance(dt, high);
-  const w = Math.ceil(state.cssWidth / CELL), h = Math.ceil(state.cssHeight / CELL);
+  const w = Math.ceil(state.cssWidth / CELL);
+  const h = Math.ceil(state.cssHeight / CELL);
   const scale = CELL * state.dpr;
   const key = [w, h, Math.round(sun.altitude), morning, document.documentElement.hasAttribute('data-sky-focus')].join(':');
-  if (!skyPlate) {
-    skyPlate = document.createElement('canvas');
-    skyBrush = skyPlate.getContext('2d');
-    landPlate = document.createElement('canvas');
-    landBrush = landPlate.getContext('2d');
-  }
   if (key !== signature || (!still && now - lastBuild >= 83)) {
     signature = key;
     lastBuild = now;
@@ -69,7 +73,10 @@ export function paintClouds(ctx, state, now) {
         landPixels.fill(0, sy * landStride + wasDirty.x0 * LAND_SPLIT, sy * landStride + wasDirty.x1 * LAND_SPLIT);
       }
     }
-    let lx0 = w, ly0 = h, lx1 = 0, ly1 = 0;
+    let lx0 = w;
+    let ly0 = h;
+    let lx1 = 0;
+    let ly1 = 0;
 
     const light = morning ? [244, 237, 216] : [230, 173, 144];
     const rgb = [0, 1, 2].map(i => Math.round([247, 244, 228][i] * high + light[i] * low + [48, 60, 72][i] * night));
@@ -78,19 +85,15 @@ export function paintClouds(ctx, state, now) {
     const landInk = [0, 1, 2].map(i => Math.round(lerp(lerp([238, 233, 223][i], light[i], low), [198, 210, 219][i], night)));
     // RGBA bytes, so a little-endian word is ABGR.
     const landDot = ((255 << 24) | (landInk[2] << 16) | (landInk[1] << 8) | landInk[0]) >>> 0;
-    const portrait = state.portrait;
 
     for (const bank of field.clouds) {
       const centre = bank.x;
       const startX = Math.max(0, Math.floor((centre - bank.rx) * w));
       const endX = Math.min(w, Math.ceil((centre + bank.rx) * w));
-      const centreY = (portrait ? 0.35 + bank.y * 0.5 : bank.y + low * 0.10) * state.cssHeight / CELL;
-      const ry = bank.ry * (bank.kind === "cumulus" ? 0.65 + high * 0.65 : 1) * state.cssHeight / CELL;
-      const smooth = bank.smooth || 0;
-      const fibre = bank.fibre || 0;
-      const lean = bank.lean || 0;
-      const slope = (bank.tilt || 0) * state.cssHeight / CELL;
-      const weight = bank.weight == null ? 1 : bank.weight;
+      const centreY = (state.portrait ? 0.35 + bank.y * 0.5 : bank.y + low * 0.10) * state.cssHeight / CELL;
+      const ry = bank.ry * (bank.kind === 'cumulus' ? 0.65 + high * 0.65 : 1) * state.cssHeight / CELL;
+      const { smooth, fibre } = bank;
+      const slope = bank.tilt * state.cssHeight / CELL;
       const wobble = 1 - smooth * 0.88;
       const base = 1 - smooth * 0.38;
       for (let x = startX; x < endX; x++) {
@@ -109,7 +112,7 @@ export function paintClouds(ctx, state, now) {
         const spine = centreY + slope * nx;
         const startY = Math.max(0, Math.floor(spine - ry * (1.3 + ruffle)));
         const endY = Math.min(h, Math.ceil(spine + ry * (1.3 - ruffle)));
-        const heft = Math.max(0, 1 + lean * nx);
+        const heft = Math.max(0, 1 + bank.lean * nx);
         // A ridge at 0 would put the whole column on the land plate.
         const ridge = state.skyline[Math.min(state.width - 1, Math.max(0, Math.round(x * scale)))] || Infinity;
         for (let y = startY; y < endY; y++) {
@@ -122,7 +125,7 @@ export function paintClouds(ctx, state, now) {
           if (!fill) continue;
           const edge = smooth ? Math.min(1, fill * (1 + smooth * 0.45)) : fill;
           const folds = lerp(0.65 + 0.2 * Math.sin(nx * 13 + ny * 4 + elapsed * 0.07 + bank.seed), 0.8, smooth);
-          const density = edge * folds * strands * heft * (0.86 - 0.34 * night) * weight * (onLand ? LAND_DENSITY : 1);
+          const density = edge * folds * strands * heft * (0.86 - 0.34 * night) * bank.weight * (onLand ? LAND_DENSITY : 1);
           if (!onLand) {
             if (density > threshold(x, y)) skyBrush.fillRect(x, y, 1, 1);
             continue;
@@ -143,9 +146,12 @@ export function paintClouds(ctx, state, now) {
     landDirty = lx1 > lx0 ? { x0: lx0, y0: ly0, x1: lx1, y1: ly1 } : null;
     if (wasDirty || landDirty) {
       // Upload what was wiped and what was drawn, and nothing else.
-      const a = wasDirty || landDirty, b = landDirty || wasDirty;
-      const ux0 = Math.min(a.x0, b.x0), uy0 = Math.min(a.y0, b.y0);
-      const ux1 = Math.max(a.x1, b.x1), uy1 = Math.max(a.y1, b.y1);
+      const a = wasDirty || landDirty;
+      const b = landDirty || wasDirty;
+      const ux0 = Math.min(a.x0, b.x0);
+      const uy0 = Math.min(a.y0, b.y0);
+      const ux1 = Math.max(a.x1, b.x1);
+      const uy1 = Math.max(a.y1, b.y1);
       landBrush.putImageData(landImage, 0, 0,
         ux0 * LAND_SPLIT, uy0 * LAND_SPLIT, (ux1 - ux0) * LAND_SPLIT, (uy1 - uy0) * LAND_SPLIT);
     }

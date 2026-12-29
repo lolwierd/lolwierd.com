@@ -7,20 +7,21 @@ import {
   lerp,
   hash,
   hash2,
+  valueNoise,
+  warpedField,
   bayerThreshold,
   isNight,
   onSkyPhase,
   onFrame,
   sceneNow,
-  listenMedia,
   motionMedia,
   budget,
-  baseState
+  baseState,
+  addLayer,
+  cssColor
 } from "./sky-shared.js";
 
 (function () {
-  "use strict";
-
   var canvas = null;
   var ctx = null;
   var state = null;
@@ -35,7 +36,7 @@ import {
   var INK = "#293039";
 
   // The page colour. rebuild() reads it from the stylesheet.
-  var PAPER = "#eee9df";
+  var paperInk = "";
 
   var pools = null;
 
@@ -58,59 +59,7 @@ import {
   var lastRealTime = 0;
   var lastSceneTime = 0;
   var timeScale = 1;
-  var sunAltitude = 90;
   var lastDraw = 0;
-
-  function valueNoise(x, y, seed) {
-    var ix = Math.floor(x);
-    var iy = Math.floor(y);
-    var fx = x - ix;
-    var fy = y - iy;
-    var ux = fx * fx * (3 - 2 * fx);
-    var uy = fy * fy * (3 - 2 * fy);
-    return lerp(
-      lerp(hash2(ix, iy, seed), hash2(ix + 1, iy, seed), ux),
-      lerp(hash2(ix, iy + 1, seed), hash2(ix + 1, iy + 1, seed), ux),
-      uy
-    );
-  }
-
-  function fbm(x, y, seed) {
-    var value = 0;
-    var amplitude = 0.58;
-    var frequency = 1;
-    var normalizer = 0;
-
-    for (var octave = 0; octave < 3; octave++) {
-      value += valueNoise(x * frequency, y * frequency, seed + octave * 97) * amplitude;
-      normalizer += amplitude;
-      frequency *= 2.03;
-      amplitude *= 0.47;
-    }
-
-    return normalizer ? value / normalizer : 0;
-  }
-
-  function warpedField(x, y, time, seed) {
-    var inner = fbm(x - time * 0.18, y + time * 0.11, seed);
-    return fbm(x + inner * 0.72 + time * 0.16, y + inner * 0.48 - time * 0.10, seed + 211);
-  }
-
-  function ensureCanvas() {
-    if (canvas) return;
-    canvas = document.createElement("canvas");
-    canvas.id = "day-atmosphere";
-    canvas.setAttribute("aria-hidden", "true");
-    Object.assign(canvas.style, {
-      position: "absolute",
-      inset: "0 auto auto 0",
-      zIndex: "1",
-      pointerEvents: "none",
-      display: "block"
-    });
-    (document.getElementById("sky-stage") || document.body).appendChild(canvas);
-    ctx = canvas.getContext("2d", { alpha: true });
-  }
 
   // How high the ground stands on either side of a column. Fog collects where the skyline
   // falls below its shoulders. Measured from the highest peak instead, it would cover the
@@ -127,32 +76,21 @@ import {
 
   // Ink disappears against dark rock, so whatever crosses it prints in paper.
   function paperAt(x, y) {
-    if (!state.luminance) return false;
     var px = clamp(Math.round(x), 0, width - 1);
     var py = clamp(Math.round(y), 0, height - 1);
     if (py < state.skyline[px]) return false;
     return state.luminance[py * width + px] < 118;
   }
 
-  function contrastInk(x, y) {
-    return paperAt(x, y) ? PAPER : INK;
-  }
-
   // Fog is thickest at first light and burns off by mid-morning. It stops well short of
   // zero, because under a third no cell passes the dither and it vanishes all at once.
   function fogSeason() {
-    var alt = state.celestial && state.celestial.sun
-      ? state.celestial.sun.altitude
-      : 18;
-    return 0.40 + 0.60 * (1 - smoothstep(3, 30, alt));
+    return 0.40 + 0.60 * (1 - smoothstep(3, 30, state.celestial.sun.altitude));
   }
 
   // The valley floor only fills at the ends of the day.
   function valleySeason() {
-    var alt = state.celestial && state.celestial.sun
-      ? state.celestial.sun.altitude
-      : 18;
-    return 1 - smoothstep(1, 15, alt);
+    return 1 - smoothstep(1, 15, state.celestial.sun.altitude);
   }
 
   function pushCell(cells, x, y, weight, low, seed, rise) {
@@ -162,21 +100,17 @@ import {
       weight: weight,
       low: low,
       // Always paper on the valley floor, where mixed inks read as noise.
-      paper: low ? true : paperAt(x, y),
+      paper: low || paperAt(x, y),
       // How far it climbs before it dissolves.
       rise: rise,
       phase: hash2(x, y, seed + 71),
       threshold: bayerThreshold(x, y),
       seed: hash2(x, y, seed + 53),
-      lit: 0,
-      lift: 0
+      lit: 0
     });
   }
 
   function buildPools() {
-    pools = null;
-    if (!state) return;
-
     var skyline = state.skyline;
     var cells = [];
     var seed = width * 11 + height * 23 + 6607;
@@ -222,16 +156,15 @@ import {
     var valleyTop = state.ridgeTop + (height - state.ridgeTop) * 0.42;
     var deckBase = valleyTop + (height - valleyTop) * 0.34;
     var deckSoft = height * 0.045;
-    var vStep = Math.max(1, Math.round(dpr));
 
-    for (x = 0; x < width; x += vStep) {
+    for (x = 0; x < width; x += step) {
       var surface = deckBase +
         (valueNoise(x * 0.0016, 11.5, seed + 7) - 0.5) * height * 0.075 +
         (valueNoise(x * 0.0064, 27.5, seed + 9) - 0.5) * height * 0.028;
 
       var floorY = Math.min(height - 1, Math.round(surface + deckSoft + height * 0.30));
 
-      for (y = Math.round(surface - deckSoft); y <= floorY; y += vStep) {
+      for (y = Math.round(surface - deckSoft); y <= floorY; y += step) {
         if (y < 0 || y >= height) continue;
         if (y < skyline[x]) continue;
 
@@ -252,9 +185,8 @@ import {
 
     // Sampled down, so the cost of a frame does not grow with the screen.
     var keepStep = Math.max(1, Math.ceil(cells.length / budgetCap));
-    var kept = [];
-    for (var i = 0; i < cells.length; i += keepStep) kept.push(cells[i]);
-    pools = kept;
+    pools = [];
+    for (var i = 0; i < cells.length; i += keepStep) pools.push(cells[i]);
     lastPoolField = 0;
   }
 
@@ -286,7 +218,8 @@ import {
           cell.x * 0.0016 - flow,
           cell.y * 0.0042 - climb + cell.seed * 3,
           t,
-          733
+          733,
+          3
         );
 
         var swell = 0.5 + 0.5 * Math.sin(now * 0.000068 + cell.seed * 6.28);
@@ -298,17 +231,11 @@ import {
     }
 
     // The dots also climb, and thin out near the top.
-    var lifting = 0.35 + 0.65 * (1 - smoothstep(2, 26,
-      state.celestial && state.celestial.sun ? state.celestial.sun.altitude : 18));
+    var lifting = 0.35 + 0.65 * (1 - smoothstep(2, 26, state.celestial.sun.altitude));
 
     var inkBuckets = [];
     var paperBuckets = [];
     var b;
-    for (b = 0; b < POOL_ALPHA_STEPS; b++) {
-      inkBuckets.push(null);
-      paperBuckets.push(null);
-    }
-
     var unit = Math.max(1, Math.round(dpr));
     var drawn = 0;
 
@@ -344,7 +271,7 @@ import {
       if (paperBuckets[b]) {
         // Paper on rock is weaker than ink on paper.
         ctx.globalAlpha = Math.min(1, level * 1.5);
-        ctx.fillStyle = PAPER;
+        ctx.fillStyle = paperInk;
         ctx.fill(paperBuckets[b]);
       }
     }
@@ -355,7 +282,10 @@ import {
   // A bird holds one long line across the valley and the air bends it: two slow sines on
   // its height. depth sets its size, speed, height and ink together, from 0 close by to 1
   // far off.
-  function spawn(seed, ceiling, rightward, count, stagger) {
+  function spawn(seed, count) {
+    var ceiling = Math.max(1, state.ridgeTop);
+    var rightward = hash(seed + 5) > 0.5;
+
     // The clear air above the range, and the slope in front of it.
     var skyTop = height * 0.07;
     var skyFloor = ceiling * 0.92;
@@ -386,7 +316,7 @@ import {
       var margin = width * 0.10;
 
       birds.push({
-        start: flightClock + i * stagger * (900 + hash(s + 2) * 2200),
+        start: flightClock + i * (900 + hash(s + 2) * 2200),
 
         // Twenty seconds for a near one, a minute for a far one.
         duration: lerp(21000, 62000, depth) * (0.88 + hash(s + 3) * 0.26),
@@ -414,37 +344,27 @@ import {
 
   // Nothing soars before the sun has warmed the rock.
   function thermal() {
-    return smoothstep(3, 32, sunAltitude);
+    return smoothstep(3, 32, state.celestial.sun.altitude);
   }
 
   function scheduleBird(now) {
-    if (!state) return;
-
     var lift = thermal();
-
     if (lift <= 0.02) {
       nextBird = now + 4000;
       return;
     }
 
     // One over a cool slope, all of them over a midday one.
-    var ceilingNow = Math.max(1, Math.round(lerp(1, MAX_BIRDS, lift)));
-
-    if (birds.length >= ceilingNow) {
+    var most = Math.round(lerp(1, MAX_BIRDS, lift));
+    if (birds.length >= most) {
       nextBird = now + 5000;
       return;
     }
 
-    var ceiling = Math.max(1, state.ridgeTop);
     var seed = Math.floor(now) ^ (width * 3);
-    var rightward = hash(seed + 5) > 0.5;
-
     // Squared, so one is usual and three are rare.
     var roll = hash(seed + 11);
-    var count = 1 + Math.floor(roll * roll * 3);
-    count = Math.min(count, ceilingNow - birds.length);
-
-    spawn(seed, ceiling, rightward, count, 1);
+    spawn(seed, Math.min(1 + Math.floor(roll * roll * 3), most - birds.length));
 
     nextBird = now + lerp(26000, 8000, lift) + hash(seed + 13) * lerp(14000, 9000, lift);
   }
@@ -465,13 +385,10 @@ import {
     if (age < 0) return;
 
     var life = age / bird.duration;
-    if (life >= 1) return;
-
     var here = birdAt(bird, life);
     var cx = here.x;
     var cy = here.y;
 
-    if (!isFinite(cx) || !isFinite(cy)) return;
     if (cx < -60 || cx > width + 60 || cy < 0 || cy > height) return;
 
     var presence = smoothstep(0, 0.09, life) * (1 - smoothstep(0.88, 1, life));
@@ -491,7 +408,7 @@ import {
     var unit = Math.max(1, Math.round(dpr));
     var alpha = clamp(lerp(0.54, 0.26, bird.depth) * presence, 0, 0.56);
 
-    ctx.fillStyle = contrastInk(cx, cy);
+    ctx.fillStyle = paperAt(cx, cy) ? paperInk : INK;
 
     // The body.
     ctx.globalAlpha = alpha;
@@ -528,30 +445,25 @@ import {
     budget.birds = birds.length;
   }
 
-  // state has to be the latest already.
+  // Expects state to be the latest.
   function rebuild() {
-    if (!state) return;
-
-    if (state.width < 8 || state.height < 8) return;
-
     width = state.width;
     height = state.height;
     dpr = state.dpr;
 
-    PAPER = getComputedStyle(document.documentElement)
-      .getPropertyValue("--page").trim() || "#eee9df";
+    paperInk = cssColor("--page", "#eee9df");
 
-    ensureCanvas();
+    if (!canvas) {
+      canvas = addLayer("day-atmosphere", 1);
+      ctx = canvas.getContext("2d");
+    }
     canvas.width = width;
     canvas.height = height;
-    canvas.style.width = state.cssWidth + "px";
-    canvas.style.height = state.cssHeight + "px";
 
     birds = [];
     pools = null;
 
     if (isNight()) {
-      ctx.clearRect(0, 0, width, height);
       nextBird = Infinity;
       return;
     }
@@ -559,16 +471,13 @@ import {
     buildPools();
 
     // Soon, because a visit is short.
-    var boot = sceneNow();
     flightClock = 0;
     lastRealTime = 0;
     nextBird = 2000 + hash2(width, height, 907) * 1000;
-    draw(reducedMotion ? FIXED_TIME : boot);
+    draw(reducedMotion ? FIXED_TIME : sceneNow());
   }
 
   function draw(now) {
-    if (!ctx || !state) return;
-
     ctx.clearRect(0, 0, width, height);
 
     if (isNight()) {
@@ -577,10 +486,8 @@ import {
       return;
     }
 
-    ctx.fillStyle = INK;
     drawPools(now);
     drawBirds();
-    ctx.globalAlpha = 1;
   }
 
   // Size only. A rebuild resets the flight clock, and a day run changes phase as it goes.
@@ -590,19 +497,19 @@ import {
 
   // How fast the scene's hour moves against real time: 1 on an ordinary visit, thousands
   // during a day run.
-  function measureTimeScale(api, now) {
-    var sceneNow = api && api.clock ? api.clock().getTime() : Date.now();
+  function measureTimeScale(now) {
+    var hour = window.__portfolioSky.clock().getTime();
 
     if (!lastRealTime) {
       lastRealTime = now;
-      lastSceneTime = sceneNow;
+      lastSceneTime = hour;
       return;
     }
 
     var realStep = now - lastRealTime;
-    var sceneStep = sceneNow - lastSceneTime;
+    var sceneStep = hour - lastSceneTime;
     lastRealTime = now;
-    lastSceneTime = sceneNow;
+    lastSceneTime = hour;
 
     if (realStep <= 0) return;
 
@@ -624,10 +531,7 @@ import {
     // Every frame, because the sun is in here as well as the geometry.
     state = next;
     if (moved) rebuild();
-    if (reducedMotion) return;
-
-    if (state.celestial && state.celestial.sun) sunAltitude = state.celestial.sun.altitude;
-    measureTimeScale(window.__portfolioSky, now);
+    measureTimeScale(now);
 
     if (isNight()) {
       // Dropped rather than paused, so daybreak starts with an empty sky.
@@ -646,9 +550,9 @@ import {
     draw(now);
   }
 
-  listenMedia(motionMedia, function (event) {
-    reducedMotion = event.matches;
-    rebuild();
+  motionMedia.addEventListener("change", function () {
+    reducedMotion = motionMedia.matches;
+    if (state) rebuild();
   });
 
   // The loop does not run under reduced motion, so a change of phase has to repaint.
@@ -692,12 +596,8 @@ import {
 
   window.__dayAtmosphere = {
     birdNow: function () {
-      if (!state || isNight()) return false;
       // Whatever the slope is doing. Somebody asked for one.
-      var ceiling = Math.max(1, state.ridgeTop);
-      var seed = (Math.floor(performance.now()) ^ (width * 7)) >>> 0;
-      spawn(seed, ceiling, hash(seed + 5) > 0.5, 1, 0);
-      return true;
+      if (state && !isNight()) spawn(Math.floor(performance.now()) ^ (width * 7), 1);
     }
   };
 })();
