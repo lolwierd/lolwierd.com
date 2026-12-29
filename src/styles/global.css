@@ -257,8 +257,9 @@ a { -webkit-tap-highlight-color: transparent; }
 .sky-readout[data-visible] {
   opacity: 1;
   transform: translateY(0);
-  pointer-events: auto;
 }
+
+.sky-readout[data-visible][data-link] { pointer-events: auto; }
 
 .sky-readout-title {
   margin: 0;
@@ -819,8 +820,7 @@ a { -webkit-tap-highlight-color: transparent; }
 }
 .hero-tools {
   position: absolute;
-  /* In line with the end of the navigation. */
-  right: calc(max(var(--gutter), (100% - var(--frame)) / 2 + var(--gutter)) - 0.5rem);
+  right: max(0.75rem, env(safe-area-inset-right));
   bottom: calc(var(--seam) + max(1rem, env(safe-area-inset-bottom)));
   z-index: 3;
   display: flex;
@@ -828,6 +828,19 @@ a { -webkit-tap-highlight-color: transparent; }
   justify-content: flex-end;
   gap: 0 1.25rem;
 }
+
+/* A shadow on the ground, so the words do not get lost in the gravel. */
+.hero-tools::before {
+  position: absolute;
+  /* No further right than the edge of the screen, or the page scrolls sideways. */
+  inset: -1.5rem -0.75rem -1.5rem -3rem;
+  z-index: -1;
+  background: radial-gradient(62% 50% at 58% 50%, rgb(28 24 21 / 0.8) 45%, transparent);
+  content: "";
+  pointer-events: none;
+}
+
+:root[data-sky="night"] .hero-tools::before { content: none; }
 
 .hero-tools button {
   display: flex;

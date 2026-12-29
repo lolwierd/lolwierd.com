@@ -118,6 +118,9 @@ import { effects, motionMedia, isCoarse, sceneNow } from "./sky-shared.js";
     box.style.left = Math.round(x) + "px";
     box.style.top = Math.round(y) + "px";
     box.setAttribute("data-visible", "");
+    // Only a card with a link in it has to be reachable. The others let the pointer
+    // through to the mountain behind them.
+    box.toggleAttribute("data-link", !!info.ref);
     box.onpointerenter = keep;
 
     var rect = box.getBoundingClientRect();
@@ -164,7 +167,7 @@ import { effects, motionMedia, isCoarse, sceneNow } from "./sky-shared.js";
   // readout's near edge, it is on its way there -- give it time. Anywhere else
   // and it has moved on.
   function headingForReadout(x, y) {
-    if (!el || !el.hasAttribute("data-visible") || !lastPoint) return false;
+    if (!el || !el.matches("[data-visible][data-link]") || !lastPoint) return false;
     var box = el.getBoundingClientRect();
     var dx = x - lastPoint.x;
     var dy = y - lastPoint.y;
@@ -187,7 +190,7 @@ import { effects, motionMedia, isCoarse, sceneNow } from "./sky-shared.js";
   }
 
   function insideReadout(x, y) {
-    if (!el || !el.hasAttribute("data-visible")) return false;
+    if (!el || !el.matches("[data-visible][data-link]")) return false;
     var box = el.getBoundingClientRect();
     return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
   }

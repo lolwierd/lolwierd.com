@@ -2,19 +2,35 @@
 // scene lights it. What each one says, and where it is, is in index.astro.
 
 import { lightOn } from "./mountain-light.js";
+import { lerp } from "./sky-shared.js";
 
 const root = document.documentElement;
 const hero = document.querySelector(".hero");
 const intro = hero.querySelectorAll(".hero-copy > :not(.peaks)");
+// In the order they stand, left to right.
 const peaks = [...hero.querySelectorAll("[data-spot]")].map((element) => {
   const [x, y, rx, ry] = element.dataset.spot.split(" ").map(Number);
-  return { element, spot: { x, y, rx, ry } };
+  const depth = element.dataset.depth ?? "behind";
+  // The near slope is almost black at night, so there the light has to lift it.
+  return { element, spot: { x, y, rx, ry, lift: depth === "near" ? 0.6 : 0 }, depth };
 });
+const first = peaks.find(({ element }) => "first" in element.dataset);
 const open = hero.querySelector("[data-peaks-open]");
 const next = hero.querySelector("[data-peaks-next]");
 const close = hero.querySelector("[data-peaks-close]");
 const watch = hero.querySelector("[data-watch-sky]");
 let current = null;
+
+// The crest of the snowy ridge in front of Purbung, in the photograph. It is white on
+// white there, so the traced lines in annapurna-skyline.json do not follow it.
+const CREST = [[0, 630], [200, 615], [320, 600], [430, 615], [500, 630], [600, 690], [710, 755], [820, 810], [910, 950]];
+
+function underCrest({ x, y }) {
+  const i = CREST.findIndex(([right]) => right > x);
+  if (i < 1) return false;
+  const [[x0, y0], [x1, y1]] = [CREST[i - 1], CREST[i]];
+  return y > lerp(y0, y1, (x - x0) / (x1 - x0));
+}
 
 function show(peak) {
   if (peak === current) return;
@@ -38,17 +54,13 @@ function inPicture({ spot }) {
   return Math.max(...edges) > 0 && Math.min(...edges) < hero.clientWidth;
 }
 
-function step(direction, order = peaks.filter(inPicture)) {
+function step(direction) {
+  const order = peaks.filter(inPicture);
   show(order.at((order.indexOf(current) + direction) % order.length));
 }
 
-// Left to right on screen, for the arrow keys. The photograph is mirrored.
-function acrossThePicture() {
-  return peaks.filter(inPicture).sort((a, b) => b.spot.x - a.spot.x);
-}
-
 open.addEventListener("click", () => {
-  show(peaks.find(inPicture) ?? peaks[0]);
+  show(first);
   next.focus({ preventScroll: true });
 });
 next.addEventListener("click", () => step(1));
@@ -58,9 +70,13 @@ close.addEventListener("click", () => show(null));
 function peakUnder(event) {
   if (event.target.closest("a, button") || root.hasAttribute("data-sky-focus")) return null;
   const bounds = hero.getBoundingClientRect();
-  const x = event.clientX - bounds.left;
-  const y = event.clientY - bounds.top;
-  return peaks.find(({ spot }) => window.__portfolioSky?.covers(spot, x, y));
+  const land = window.__portfolioSky?.land(event.clientX - bounds.left, event.clientY - bounds.top);
+  if (!land) return null;
+  const depth = land.depth === "behind" && underCrest(land) ? "across" : land.depth;
+  const away = ({ spot }) => Math.abs(spot.x - land.x);
+  return peaks
+    .filter((peak) => peak.depth === depth && inPicture(peak))
+    .sort((a, b) => away(a) - away(b))[0];
 }
 
 hero.addEventListener("click", (event) => {
@@ -74,8 +90,8 @@ hero.addEventListener("pointermove", (event) => {
 document.addEventListener("keydown", (event) => {
   if (!current || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.key === "Escape") show(null);
-  if (event.key === "ArrowRight") step(1, acrossThePicture());
-  if (event.key === "ArrowLeft") step(-1, acrossThePicture());
+  if (event.key === "ArrowRight") step(1);
+  if (event.key === "ArrowLeft") step(-1);
 });
 
 window.addEventListener("skyfocuschange", () => show(null));

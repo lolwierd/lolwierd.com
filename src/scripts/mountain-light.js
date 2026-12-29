@@ -11,6 +11,7 @@ let began = null;
 let shown = null;
 
 // `spot` is an ellipse in the photograph's pixels, { x, y, rx, ry }, or null for none.
+// Its `lift`, 0 to 1, brightens dark ground at night.
 export function lightOn(spot) {
   if (!spot && !shown) return;
   to = spot ? { ...spot, strength: 1 } : { ...shown, strength: 0 };

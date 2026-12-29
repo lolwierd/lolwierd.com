@@ -199,16 +199,21 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     return crop.sx + across * crop.sw - 0.5;
   }
 
-  // A line traced in the photograph, in the canvas's pixels. Where there is no trace it
-  // is the bottom of the canvas.
-  function renderTrace(points, step, crop, bandTop, drawH) {
+  // How far down the photograph a traced line is at sourceX, or null if it is not there.
+  function traceAt(points, sourceX) {
+    var position = clamp(sourceX / skylineData.step, 0, points.length - 1);
+    var left = Math.floor(position);
+    var right = Math.min(points.length - 1, left + 1);
+    if (points[left] == null || points[right] == null) return null;
+    return lerp(points[left], points[right], position - left);
+  }
+
+  // The same line in the canvas's pixels. Where there is none it is the bottom.
+  function renderTrace(points, crop, bandTop, drawH) {
     var line = new Int32Array(width).fill(height);
     for (var x = 0; x < width; x++) {
-      var position = clamp(sourceXAt(x, crop) / step, 0, points.length - 1);
-      var left = Math.floor(position);
-      var right = Math.min(points.length - 1, left + 1);
-      if (points[left] == null || points[right] == null) continue;
-      var sourceY = lerp(points[left], points[right], position - left);
+      var sourceY = traceAt(points, sourceXAt(x, crop));
+      if (sourceY == null) continue;
       line[x] = clamp(Math.round(bandTop + ((sourceY - crop.sy) / crop.sh) * drawH), 0, height);
     }
     return line;
@@ -243,8 +248,8 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
       width: width,
       height: height,
       skyline: skyline,
-      near: renderTrace(skylineData.near, skylineData.step, crop, bandTop, drawH),
-      spur: renderTrace(skylineData.spur, skylineData.step, crop, bandTop, drawH),
+      near: renderTrace(skylineData.near, crop, bandTop, drawH),
+      spur: renderTrace(skylineData.spur, crop, bandTop, drawH),
       image: terrainImage,
       budget: TERRAIN_BUDGET
     });
@@ -892,11 +897,21 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
 
     ctx.save();
     ctx.clip(terrainShape);
-    ctx.globalCompositeOperation = state.dark ? "source-over" : "multiply";
     ctx.translate(screenXOf(light.x, crop), screenYOf(light.y, crop));
     ctx.scale(1, ry / rx);
-    ctx.fillStyle = shade;
-    ctx.fillRect(-2 * width, (-2 * height * rx) / ry, 4 * width, (4 * height * rx) / ry);
+    var fill = function (mode, style) {
+      ctx.globalCompositeOperation = mode;
+      ctx.fillStyle = style;
+      ctx.fillRect(-2 * width, (-2 * height * rx) / ry, 4 * width, (4 * height * rx) / ry);
+    };
+    if (state.dark && light.lift) {
+      var lift = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+      var grey = Math.round(255 * light.lift * light.strength);
+      lift.addColorStop(0, "rgb(" + grey + ", " + grey + ", " + grey + ")");
+      lift.addColorStop(1, "rgb(0, 0, 0)");
+      fill("color-dodge", lift);
+    }
+    fill(state.dark ? "source-over" : "multiply", shade);
     ctx.restore();
   }
 
@@ -1052,7 +1067,7 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
       luminance[i] = Math.round(pixels[p] * 0.2126 + pixels[p + 1] * 0.7152 + pixels[p + 2] * 0.0722);
     }
 
-    var skyline = renderTrace(skylineData.y, skylineData.step, crop, bandTop, drawH);
+    var skyline = renderTrace(skylineData.y, crop, bandTop, drawH);
     var ridgeTop = height;
     var ridgeLow = 0;
     for (i = 0; i < skyline.length; i++) {
@@ -1184,12 +1199,18 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
       if (!state) return null;
       return { x: screenXOf(sourceX, state.crop) / dpr, y: screenYOf(sourceY, state.crop) / dpr };
     },
-    // Whether an ellipse in the photograph covers a point on the land.
-    covers: function (spot, cssX, cssY) {
-      if (!state || cssY * dpr <= state.skyline[Math.round(cssX * dpr)]) return false;
-      var dx = (cssX * dpr - screenXOf(spot.x, state.crop)) / ((spot.rx / state.crop.sw) * width);
-      var dy = (cssY * dpr - screenYOf(spot.y, state.crop)) / ((spot.ry / state.crop.sh) * state.drawHeight);
-      return dx * dx + dy * dy < 0.6;
+    // The other way round: where in the photograph a point of the hero is, and which of
+    // its three depths. Null in the sky.
+    land: function (cssX, cssY) {
+      if (!state) return null;
+      var x = sourceXAt(cssX * dpr, state.crop);
+      var y = state.crop.sy + ((cssY * dpr - state.bandTop) / state.drawHeight) * state.crop.sh;
+      var below = function (points) {
+        var line = traceAt(points, x);
+        return line != null && y > line;
+      };
+      if (!below(skylineData.y)) return null;
+      return { x: x, y: y, depth: below(skylineData.near) ? "near" : below(skylineData.spur) ? "across" : "behind" };
     },
     // Move the sky to a moment: "dawn", "dusk", "night", "noon", or null to go
     // back to the real hour over Vadodara.
