@@ -1,4 +1,5 @@
 ---
+import SiteIcons from "../components/SiteIcons.astro";
 import "../styles/global.css";
 import "../styles/scene-stability.css";
 import "../styles/nav-dock.css";
@@ -114,8 +115,7 @@ const ogImage = new URL("/og.jpg", SITE).href;
         }, 1200);
       </script>
     )}
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <SiteIcons />
     <link
       rel="preload"
       as="font"

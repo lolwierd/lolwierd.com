@@ -378,9 +378,11 @@ a { -webkit-tap-highlight-color: transparent; }
 .site-name span { color: var(--ink-dim); }
 
 .site-mark {
-  vertical-align: -0.3em;
+  vertical-align: -0.4em;
   margin-right: 0.65rem;
 }
+
+:root[data-sky="night"] .site-mark { --sun: #fa8552; }
 
 .site-name a {
   color: inherit;
@@ -976,7 +978,7 @@ a { -webkit-tap-highlight-color: transparent; }
 
   .topbar { gap: 0.5rem; }
   .site-name { white-space: nowrap; }
-  .site-mark { width: 27px; height: 19px; margin-right: 0.5rem; }
+  .site-mark { width: 19px; height: 19px; margin-right: 0.5rem; }
   .hero-nav {
     flex-wrap: wrap;
     gap: 0.2rem clamp(0.6rem, 4vw, 1.3rem);
