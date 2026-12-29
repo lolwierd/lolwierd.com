@@ -6,6 +6,7 @@ import { lerp } from "./sky-shared.js";
 
 const root = document.documentElement;
 const hero = document.querySelector(".hero");
+const stage = document.getElementById("sky-stage");
 const intro = hero.querySelectorAll(".hero-copy > :not(.peaks)");
 // In the order they stand, left to right.
 const peaks = [...hero.querySelectorAll("[data-spot]")].map((element) => {
@@ -69,7 +70,8 @@ close.addEventListener("click", () => show(null));
 // The mountains themselves are the other way in.
 function peakUnder(event) {
   if (event.target.closest("a, button") || root.hasAttribute("data-sky-focus")) return null;
-  const bounds = hero.getBoundingClientRect();
+  // Not the hero's bounds: the scene lags behind it on a scroll.
+  const bounds = stage.getBoundingClientRect();
   const land = window.__portfolioSky?.land(event.clientX - bounds.left, event.clientY - bounds.top);
   if (!land) return null;
   const depth = land.depth === "behind" && underCrest(land) ? "across" : land.depth;
