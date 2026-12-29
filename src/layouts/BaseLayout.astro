@@ -103,6 +103,36 @@ const ogImage = new URL("/og.jpg", SITE).href;
         // No storage: no link, and the page is correct without it.
       }
     </script>
+    <script is:inline>
+      // The masthead and the titles are carried between pages by name, and the
+      // browser will carry them from wherever they are: from four thousand pixels up,
+      // if that is how far down the post you were. Anything off screen gives its name
+      // up for the crossing and simply fades. Inline, because the new page is asked
+      // before any module has run. The names go back afterwards, or a page restored
+      // from the back-forward cache would come back without them.
+      (function () {
+        var lent = [];
+        function dropUnseen(event) {
+          if (!event.viewTransition) return;
+          document.querySelectorAll(".topbar, .post-header h1, .entry-title a").forEach(function (element) {
+            var box = element.getBoundingClientRect();
+            if (box.bottom > 0 && box.top < window.innerHeight) return;
+            lent.push([element, element.style.viewTransitionName]);
+            element.style.viewTransitionName = "none";
+          });
+        }
+        function giveBack() {
+          lent.forEach(function (pair) { pair[0].style.viewTransitionName = pair[1]; });
+          lent = [];
+        }
+        window.addEventListener("pageswap", dropUnseen);
+        window.addEventListener("pagereveal", function (event) {
+          giveBack();
+          dropUnseen(event);
+          if (event.viewTransition) event.viewTransition.finished.then(giveBack, giveBack);
+        });
+      })();
+    </script>
     {ambient && (
       <script is:inline>
         // Hold the hero entrance until hero-clearance.js has placed the copy clear

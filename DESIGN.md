@@ -355,9 +355,9 @@ and floored at night, in writing.css and again in admin.css.
 
 Four things, and each has its own reason. Type holds still.
 
-**The edge of the ink.** The front changes shape in place and a gust crosses it
-left to right about every eleven seconds, tearing it down as it passes and taking
-a few specks with it. The threshold under each dot is fixed and only the tone
+**The edge of the ink.** The front changes shape in place. Now and then a gust
+crosses it left to right, tearing it down as it passes and taking a few specks with
+it, and then the air rests for seven to ten seconds. The threshold under each dot is fixed and only the tone
 above it moves, so the grain never swims. That is also why the edge is blue noise
 and not the terrain's error diffusion, which reshuffles a whole row when one end of
 it is nudged. On reading pages the loose ink is stopped short of the masthead.
@@ -372,7 +372,8 @@ without scrolling.
 **The evening.** Weather, at a cloud's pace.
 
 **Between pages.** The masthead stands still and a title travels from the list to
-the top of its piece. It is the stylesheet asking the browser, and a browser that
+the top of its piece. Only from where you can see it: anything off screen fades
+instead, or it arrives from thousands of pixels away. It is the stylesheet asking the browser, and a browser that
 cannot simply changes pages.
 
 The still tiles are the same functions at time zero, printed by

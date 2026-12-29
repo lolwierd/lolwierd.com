@@ -32,16 +32,21 @@ function start() {
 
 // --- shared ---------------------------------------------------------------
 
-// Runs `draw` at its own rate, in seconds from its own first frame so that it opens
-// on the still tile, and only while `target` is on screen.
+// Runs `draw` at its own rate, only while `target` is on screen, and hands it time it
+// keeps itself. It starts at zero, so the first frame is the still tile. It advances
+// only by frames that were drawn: the painters stand down during a scroll and the
+// sky's clock does not, and catching up in one step is a jump at the very moment the
+// reader's eye settles.
 function play(target, rate, draw, whileScrolling) {
-  let first = null;
-  let last = -Infinity;
+  let time = 0;
+  let last = null;
   const loop = onFrame((now) => {
-    if (now - last < 1000 / rate) return;
+    if (last !== null) {
+      if (now - last < 1000 / rate) return;
+      time += Math.min(now - last, 2000 / rate) / 1000;
+    }
     last = now;
-    if (first === null) first = now;
-    draw((now - first) / 1000);
+    draw(time);
   }, whileScrolling);
   loop.sleep();
   new IntersectionObserver((entries) => {
@@ -90,6 +95,7 @@ function edge(host, printing) {
   let pixels = null;
   let top = 0;
   let grains = [];
+  const blowing = wind();
 
   function measure() {
     const style = getComputedStyle(canvas);
@@ -115,7 +121,7 @@ function edge(host, printing) {
     if (!measure()) return;
     const style = getComputedStyle(canvas);
     const dot = packed(style.color);
-    const loose = packed(style.getPropertyValue("--foot").trim() || style.color);
+    const loose = packed(style.getPropertyValue("--loose").trim());
     const w = canvas.width;
     const h = canvas.height;
     const rows = Math.min(h, (EDGE_HEIGHT - top) * scale);
@@ -123,7 +129,7 @@ function edge(host, printing) {
     const origin = Math.floor(((width - EDGE_TILE) / 2) * scale);
 
     pixels.fill(0);
-    const gust = gustAt(seconds, width);
+    const gust = blowing(seconds, width);
     const bend = new Float32Array(w);
     for (let x = 0; x < w; x++) {
       bend[x] = edgeOffset((x - origin) / scale, seconds) - gust.lift(x / scale);
@@ -159,7 +165,7 @@ function edge(host, printing) {
     const step = Math.min(0.2, seconds - before);
     before = seconds;
     if (gust.strength > 0.05) {
-      const wanted = gust.strength * width * 0.022 * step;
+      const wanted = gust.strength * 15 * step;
       let count = Math.floor(wanted) + (Math.random() < wanted % 1 ? 1 : 0);
       while (count--) {
         const life = 1.1 + Math.random() * 1.9;
@@ -182,29 +188,41 @@ function edge(host, printing) {
   }
 }
 
-// One gust every so often, crossing left to right like everything else in this
-// weather. It arrives sharply, tears the front down as it passes and lets it settle
-// behind. The first comes early enough to be seen by someone who does not linger.
-const GUST_EVERY = 11;
+// One gust at a time, crossing left to right like everything else in this weather. It
+// arrives sharply, tears the front down as it passes and lets it settle behind. The
+// air then rests before the next, and the rest is counted from when the last one has
+// left, not from a timetable: on a wide screen a crossing takes longer than any
+// timetable that suits a phone, and it would be cut off half way over. The first
+// comes early enough to be seen by someone who does not linger.
 const GUST_SPEED = 380;
+const GUST_TAIL = 700;
 
-function gustAt(seconds, width) {
-  const turn = Math.floor((seconds + GUST_EVERY - 2.2) / GUST_EVERY);
-  const began = turn * GUST_EVERY - (GUST_EVERY - 2.2) + (turn > 1 ? hash2(turn, 1, 77) * 3.5 : 0);
-  const x = -160 + (seconds - began) * GUST_SPEED;
-  const strength = 0.55 + 0.45 * hash2(turn, 2, 77);
-  const over = x > width + 700 || seconds < began;
-  return {
-    x,
-    strength: over || x > width + 260 ? 0 : strength,
-    lift(at) {
-      if (over) return 0;
-      const behind = x - at;
-      if (behind < -110 || behind > 700) return 0;
-      const shape = behind < 0 ? smoothstep(-110, 0, behind) : 1 - smoothstep(0, 700, behind);
-      const torn = 0.7 + 0.3 * Math.sin(at * 0.061 + turn) * Math.sin(at * 0.023 - seconds * 2.3);
-      return 0.36 * strength * shape * shape * torn;
+function wind() {
+  let gust = null;
+  let next = 2.2;
+  return (seconds, width) => {
+    if (gust && -160 + (seconds - gust.began) * GUST_SPEED > width + GUST_TAIL) {
+      gust = null;
+      next = seconds + 7 + Math.random() * 3;
     }
+    if (!gust && seconds >= next) {
+      gust = { began: seconds, force: 0.55 + 0.45 * Math.random(), seed: Math.random() * 6.3 };
+    }
+    if (!gust) return { x: 0, strength: 0, lift: () => 0 };
+
+    const { began, force, seed } = gust;
+    const x = -160 + (seconds - began) * GUST_SPEED;
+    return {
+      x,
+      strength: x > width + 260 ? 0 : force,
+      lift(at) {
+        const behind = x - at;
+        if (behind < -110 || behind > GUST_TAIL) return 0;
+        const shape = behind < 0 ? smoothstep(-110, 0, behind) : 1 - smoothstep(0, GUST_TAIL, behind);
+        const torn = 0.7 + 0.3 * Math.sin(at * 0.061 + seed) * Math.sin(at * 0.023 - seconds * 2.3);
+        return 0.36 * force * shape * shape * torn;
+      }
+    };
   };
 }
 
@@ -257,18 +275,25 @@ const DOTS_A_SECOND = 1900;
 
 function print(tally) {
   const plates = [...tally.querySelectorAll(".dots")].map((plate) => {
-    const style = getComputedStyle(plate);
-    return {
-      plate,
-      live: !!plate.closest(".tally-live"),
-      cols: parseInt(style.getPropertyValue("--cols"), 10),
-      rows: parseInt(style.getPropertyValue("--rows"), 10),
-      canvas: null
-    };
+    return { plate, live: !!plate.closest(".tally-live"), canvas: null };
   });
+
+  // Asked for each time, because the stylesheet stands the big plate on its shorter
+  // side on a narrow phone, and a phone can be turned.
+  function shape(item) {
+    const style = getComputedStyle(item.plate);
+    const cols = parseInt(style.getPropertyValue("--cols"), 10);
+    const rows = parseInt(style.getPropertyValue("--rows"), 10);
+    if (cols !== item.cols || rows !== item.rows) {
+      Object.assign(item, { cols, rows, order: printOrder(cols, rows) });
+    }
+    return cols * rows;
+  }
 
   // Blanked only as it is about to come into view, never at load: until then, and
   // for anything that reads the page without scrolling it, the dots are all there.
+  // Someone can stop scrolling anywhere, so any of it showing is enough to start, and
+  // nobody is left looking at an empty plate.
   const box = tally.getBoundingClientRect();
   let began = box.top > window.innerHeight ? null : -Infinity;
   if (began === null) {
@@ -279,12 +304,25 @@ function print(tally) {
     }, { rootMargin: "0px 0px 30% 0px" });
     near.observe(tally);
 
-    const here = new IntersectionObserver((entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return;
-      here.disconnect();
-      began = "next";
-    }, { threshold: 0.45 });
-    here.observe(tally.querySelector("ul"));
+    // At once when it is properly in view, and shortly after if only a sliver is and
+    // the reader has stopped there.
+    const list = tally.querySelector("ul");
+    let waiting = 0;
+    const begin = () => {
+      window.clearTimeout(waiting);
+      proper.disconnect();
+      sliver.disconnect();
+      if (began === null) began = "next";
+    };
+    const proper = new IntersectionObserver((entries) => {
+      if (entries[entries.length - 1].isIntersecting) begin();
+    }, { rootMargin: "0px 0px -8% 0px" });
+    const sliver = new IntersectionObserver((entries) => {
+      window.clearTimeout(waiting);
+      if (entries[entries.length - 1].isIntersecting) waiting = window.setTimeout(begin, 500);
+    });
+    proper.observe(list);
+    sliver.observe(list);
 
     // Blank is a state to pass through, never one to be left in.
     window.addEventListener("beforeprint", () => plates.forEach(settle));
@@ -296,7 +334,7 @@ function print(tally) {
     if (began === "next") began = seconds;
     const count = (seconds - began) * DOTS_A_SECOND;
     for (const item of plates) {
-      const total = item.cols * item.rows;
+      const total = shape(item);
       if (count < total) draw(item, count, seconds);
       else if (item.live) draw(item, total, seconds);
       else if (item.canvas) settle(item);
@@ -312,7 +350,7 @@ function print(tally) {
   function draw(item, count, seconds) {
     if (!item.canvas) {
       item.canvas = canvasIn(item.plate, "ink-dots");
-      item.order = printOrder(item.cols, item.rows);
+      shape(item);
       item.plate.setAttribute("data-inked", "");
     }
     const { canvas, cols, rows, order } = item;
@@ -349,12 +387,13 @@ function printOrder(cols, rows) {
   return order;
 }
 
-// A machine doing work. Each one keeps its own hours: mostly steady, busy for a
-// moment, steady again. It dims and never goes out, because it is one of 380 and
-// the count has to stay true.
+// A machine doing work. Each keeps its own hours: idle for several seconds, busy for
+// a moment, idle again, so about one in eight is working at any time and the plate
+// stays a plate. It dims and never goes out, because it is one of 380 and the count
+// has to stay true.
 function working(index, seconds) {
-  const period = 1.6 + hash2(index, 3, 41) * 4.2;
+  const period = 4 + hash2(index, 3, 41) * 8;
   const at = (seconds / period + hash2(index, 5, 41)) % 1;
-  if (at > 0.3) return 1;
-  return 1 - 0.68 * Math.sin((at / 0.3) * Math.PI);
+  if (at > 0.12) return 1;
+  return 1 - 0.6 * Math.sin((at / 0.12) * Math.PI);
 }

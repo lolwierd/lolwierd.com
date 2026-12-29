@@ -46,6 +46,8 @@
   --canvas-ink: #293039;
   --evening: #d98a62;
   --foot: #39424c;
+  /* Specks of it on their own. After dark a speck the colour of the edge is lost. */
+  --loose: var(--foot);
   /* The ground the current inks were chosen against. Usually the page, but not
      in the hero through civil twilight, where the inks stay dark over a lit sky. */
   --knockout: var(--page);
@@ -106,7 +108,8 @@
     --accent: #dc7950;
     --canvas-ink: #e2d8c7;
     --evening: #34465e;
-    --foot: #1b2636;
+    --foot: #25364e;
+    --loose: #5a7192;
 }
 
 /* Without JS the attribute is never set, so fall back to the OS preference.
@@ -124,7 +127,8 @@
     --accent: #dc7950;
     --canvas-ink: #e2d8c7;
     --evening: #34465e;
-    --foot: #1b2636;
+    --foot: #25364e;
+    --loose: #5a7192;
   }
 }
 
@@ -161,7 +165,13 @@
   /* One title that moves and grows, not two that fade through each other. */
   ::view-transition-old(.post-title) { display: none; }
   ::view-transition-new(.post-title) { animation: none; height: auto; }
+
+  /* A title with nowhere to go fades with the page it is on. */
+  ::view-transition-old(.post-title):only-child { display: block; animation-duration: 220ms; }
+  ::view-transition-new(.post-title):only-child { animation: title-in 220ms both; }
 }
+
+@keyframes title-in { from { opacity: 0; } }
 
 /* The one place the accent is allowed to fill rather than mark. Selecting text
    is the reader taking hold of it, and the page has exactly one colour. */
