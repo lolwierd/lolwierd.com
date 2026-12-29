@@ -1,6 +1,6 @@
 // Prints the clouds of sky-cloud-field.js at 12 frames a second. They travel through a fixed
-// dither, which never slides with them. Low cloud also lies in front of the range, so there
-// are two plates: one for the sky, and one for the land, where cloud has to print bright.
+// dither, which never slides with them. Low cloud also lies in front of the far peaks, so
+// there are two plates: one for the sky, and one for the land, where cloud has to print bright.
 
 import { createCloudField } from './sky-cloud-field.js';
 import { smoothstep, lerp, bayerThreshold, hash2, motionMedia, effects, terrainExposure } from './sky-shared.js';
@@ -114,10 +114,13 @@ export function paintClouds(ctx, state, now) {
         const endY = Math.min(h, Math.ceil(spine + ry * (1.3 - ruffle)));
         const heft = Math.max(0, 1 + bank.lean * nx);
         // A ridge at 0 would put the whole column on the land plate.
-        const ridge = state.skyline[Math.min(state.width - 1, Math.max(0, Math.round(x * scale)))] || Infinity;
+        const column = Math.min(state.width - 1, Math.max(0, Math.round(x * scale)));
+        const ridge = state.skyline[column] || Infinity;
+        // It stays behind the near slopes. On dark ground up close it looks like spilt salt.
+        const front = Math.min(state.near[column], state.spur[column]);
         for (let y = startY; y < endY; y++) {
           const onLand = y * scale >= ridge;
-          if (onLand && !bank.settles) continue;
+          if (onLand && (!bank.settles || y * scale >= front)) continue;
           // A lens is domed on top and flat underneath, so its lower half is squashed.
           const drop = (y - spine) / ry + ruffle;
           const ny = drop > 0 ? drop / base : drop;

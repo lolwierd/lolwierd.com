@@ -14,7 +14,7 @@ const INKS = [
 ];
 
 // The far peaks, from shade to sunlit snow.
-const FAR_INKS = ["#31415e", "#597294", "#90a4be", "#d5d1d2", "#f7e8d5"];
+const FAR_INKS = ["#3d4f6e", "#667d9c", "#9aabc0", "#d3d4d6", "#f5eee2"];
 
 const toRgb = (ink) => [1, 3, 5].map((at) => parseInt(ink.slice(at, at + 2), 16));
 const RGB = INKS.map(toRgb);
@@ -218,8 +218,8 @@ function farPeaks({ pixels, width, height, skyline, near, spur, around, dot }) {
           }
         }
         const raw = sum / (dot * dot);
-        const light = Math.pow(clamp((raw + (raw - ground(x)) * 0.78) / 255, 0.002, 1), 0.84);
-        const air = 0.13 + 0.2 * (haze[Math.max(0, foot - y)] || 0);
+        const light = Math.pow(clamp((raw + (raw - ground(x)) * 0.6) / 255, 0.002, 1), 0.74);
+        const air = 0.2 + 0.24 * (haze[Math.max(0, foot - y)] || 0);
         const tone = light + (0.6 - light) * air * (1 - 0.72 * smoothstep(0.45, 0.95, light));
         const at = tone * (FAR.length - 1);
         inks[cx] = FAR[Math.min(FAR.length - 1, Math.floor(at) + (at % 1 > bayerThreshold(cx, cy) ? 1 : 0))];

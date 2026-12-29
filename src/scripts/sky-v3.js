@@ -43,7 +43,7 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
   // Full size and in colour on purpose. As a 2000px AVIF the terrain prints almost black,
   // and greyscale only saves a little and softens the dither.
   var SOURCE = "/assets/annapurna-circuit.jpg";
-  var SKYLINE_SOURCE = "/assets/annapurna-skyline.json?v=20261229b";
+  var SKYLINE_SOURCE = "/assets/annapurna-skyline.json?v=20261229c";
   var MAX_DPR = 2;
   var FIXED_TIME = 21437;
   var CELESTIAL_REFRESH_MS = 60000;
@@ -149,15 +149,15 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     terrainCanvas.getContext("2d").putImageData(image, 0, 0);
   }
 
-  function makeDayTerrain(pixels, skyline, crop, bandTop, drawH) {
+  function makeDayTerrain(pixels) {
     var image = ctx.createImageData(width, height);
     dayShimmer = printRange({
       pixels: pixels,
       width: width,
       height: height,
-      skyline: skyline,
-      near: renderTrace(skylineData.near, crop, bandTop, drawH),
-      spur: renderTrace(skylineData.spur, crop, bandTop, drawH),
+      skyline: state.skyline,
+      near: state.near,
+      spur: state.spur,
       image: image,
       dot: Math.max(1, Math.round(dpr)),
       budget: TERRAIN_BUDGET
@@ -813,6 +813,8 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
       dark: isNight(),
       portrait: portrait,
       skyline: skyline,
+      near: renderTrace(skylineData.near, crop, bandTop, drawH),
+      spur: renderTrace(skylineData.spur, crop, bandTop, drawH),
       luminance: luminance,
       ridgeTop: ridgeTop,
       ridgeLow: ridgeLow,
@@ -828,7 +830,7 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     terrainShape.lineTo(width, height);
     terrainShape.closePath();
     if (state.dark) makeNightTerrain(luminance, skyline);
-    else makeDayTerrain(pixels, skyline, crop, bandTop, drawH);
+    else makeDayTerrain(pixels);
     makeEdgeDots();
     makeStars();
     updateSky();

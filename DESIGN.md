@@ -324,7 +324,7 @@ which is what haze does in life and put the eye on the gravel. Dark ground in fr
 still reads as near, so the depth survives the swap. Haze gathers at the foot of
 whatever is behind a ridge, which is what makes the ridge stand in front.
 
-The far peaks have five inks of their own, cream to dusk blue, laid down in the ordered
+The far peaks have five inks of their own, cream to slate, laid down in the ordered
 dots the sky is made of. In the fine print of the near ground they came out as flat
 patches with hard edges, which looked cut out and stuck on. Coarser dots further away is
 the wrong way round for a lens and right for a print: they belong to the air.
