@@ -1,15 +1,9 @@
-import { isNight, effects, budget, motionMedia, isCoarse } from "./sky-shared.js";
+// Type a word anywhere and the sky answers. The words for an hour move the renderer's
+// clock, so the sun is where it really would be.
+
+import { isNight, effects, budget, motionMedia } from "./sky-shared.js";
 
 (function () {
-  "use strict";
-
-  // Type a word anywhere on the page and the sky answers. None of this is
-  // needed to read the site; it exists because a page whose whole subject is one
-  // sky over one town should let you go and look at its other hours.
-  //
-  // The time words are not canned looks: they move the renderer's clock and let
-  // it recompute, so the sun sits where it really would at that hour.
-
   var CHEATS = [
     ["dawn / sunrise", "the sun coming up over vadodara"],
     ["blue", "the blue hour, before either of them"],
@@ -30,9 +24,6 @@ import { isNight, effects, budget, motionMedia, isCoarse } from "./sky-shared.js
     ["?", "this list"]
   ];
 
-  var POINTER_NOTE =
-    "the light and lunar phase follow vadodara. the scene leaves room for the writing.";
-
   var toast = null;
   var toastTimer = 0;
   var sheet = null;
@@ -40,11 +31,7 @@ import { isNight, effects, budget, motionMedia, isCoarse } from "./sky-shared.js
   var arrows = [];
   var KONAMI = "uuddlrlrba";
 
-  function sky() {
-    return window.__portfolioSky;
-  }
-
-  function say(text, dwell) {
+  function say(text) {
     if (!toast) {
       toast = document.createElement("p");
       toast.className = "sky-toast";
@@ -56,14 +43,12 @@ import { isNight, effects, budget, motionMedia, isCoarse } from "./sky-shared.js
     window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(function () {
       toast.removeAttribute("data-visible");
-    }, dwell || 2400);
+    }, 2400);
   }
 
   function setClock(moment, message) {
-    var api = sky();
-    if (!api || !api.setClock) return;
     toTop();
-    api.setClock(moment);
+    window.__portfolioSky.setClock(moment);
     say(message);
   }
 
@@ -78,7 +63,6 @@ import { isNight, effects, budget, motionMedia, isCoarse } from "./sky-shared.js
       }).join("");
       sheet.innerHTML =
         '<p class="sky-sheet-label">type anywhere</p><dl>' + rows + "</dl>" +
-        '<p class="sky-sheet-note">' + POINTER_NOTE + "</p>" +
         '<p class="sky-sheet-foot">? or esc to close</p>';
       document.body.appendChild(sheet);
     }
@@ -87,68 +71,45 @@ import { isNight, effects, budget, motionMedia, isCoarse } from "./sky-shared.js
     else sheet.removeAttribute("data-open");
   }
 
-  // Sky commands are pointless if the sky is off screen.
   function toTop() {
     if (window.scrollY <= 4) return;
     window.scrollTo({ top: 0, behavior: motionMedia.matches ? "auto" : "smooth" });
   }
 
   var dayRun = 0;
+  var monthRun = 0;
 
-  // Walk the clock continuously rather than cutting between four hours. Stepping
-  // at ~7fps: each step repaints the sky palette and rebuilds the sun, which is
-  // too much to ask sixty times a second, and the sun's own travel is slow
-  // enough that this still reads as motion rather than as frames. Thirty
-  // seconds at 140ms is about 214 steps, roughly half a degree of sun per step.
-  //
-  // It ran in fifteen and that was a sky being fast-forwarded rather than a day
-  // going past. Doubling it costs nothing -- the step rate is unchanged, there
-  // are simply twice as many of them -- and it leaves time to actually watch the
-  // light cross the range, which is the only reason to run it at all.
+  // A step repaints the whole sky, which is too much for every frame.
   var DAY_MS = 30000;
   var STEP_MS = 140;
 
-  // Sun altitude is a terrible clock to run at a constant rate. Two thirds of
-  // the arc is daylight above ten degrees, where the palette, the veil and the
-  // accent are all pinned and nothing on screen changes; the twelve degrees of
-  // twilight where every one of them moves went past in about a second, so the
-  // accent jumped straight from its daylight tone to its night one and skipped
-  // the pale band in between entirely.
-  //
-  // So the run spends its time in proportion to how much the scene is changing:
-  // a tall narrow bell over the twilight where the veil, the palette and the
-  // accent all move at once, a lower one over golden hour where the sun is worth
-  // watching, and a floor under both so noon passes rather than stalling. The
-  // run then walks the cumulative weight instead of the hours.
+  // Most of a day looks the same, and twilight, where everything changes, is a few
+  // minutes of it. So the run slows down through twilight, and a little at golden hour.
   var PACE_STOPS = 240;
 
-  function paceArc(api, arc) {
-    var weights = new Array(PACE_STOPS + 1);
-    var cumulative = new Array(PACE_STOPS + 1);
+  function paceArc(arc) {
+    var weights = [];
+    var cumulative = [0];
 
     for (var i = 0; i <= PACE_STOPS; i++) {
       var at = new Date(arc.from + (arc.to - arc.from) * (i / PACE_STOPS));
-      var altitude = api.sunAltitudeAt(at);
+      var altitude = window.__portfolioSky.sunAltitudeAt(at);
       var twilight = (altitude + 13.5) / 6;
       var golden = (altitude - 1) / 7;
       weights[i] = 0.04 + 1.4 * Math.exp(-twilight * twilight) + 0.35 * Math.exp(-golden * golden);
     }
 
     var total = 0;
-    cumulative[0] = 0;
     for (var j = 1; j <= PACE_STOPS; j++) {
       total += (weights[j - 1] + weights[j]) / 2;
       cumulative[j] = total;
     }
-    if (!total) return null;
     for (var k = 0; k <= PACE_STOPS; k++) cumulative[k] /= total;
     return cumulative;
   }
 
-  // Where along the arc the run should be, given how much of its budget it has
-  // spent. Inverts the cumulative weight by bisection.
+  // How far along the day the run is, given how much of its time it has spent.
   function arcAt(cumulative, spent) {
-    if (!cumulative) return spent;
     var lo = 0;
     var hi = PACE_STOPS;
     while (lo + 1 < hi) {
@@ -166,106 +127,83 @@ import { isNight, effects, budget, motionMedia, isCoarse } from "./sky-shared.js
       say("birds want daylight. try 'noon'");
       return;
     }
-    if (window.__dayAtmosphere && window.__dayAtmosphere.birdNow) {
-      window.__dayAtmosphere.birdNow();
-      say("look up");
-    }
+    window.__dayAtmosphere.birdNow();
+    say("look up");
   }
 
-  // Whether the run opened watch mode itself. Someone who pressed "watch the
-  // sky" and then typed "timelapse" chose that view; the run must not take it
-  // away from them when its thirty seconds are up.
+  // Whether the run opened watch mode, and so should close it.
   var runOpenedWatch = false;
 
-  // handover says a run was already going when this one started. It matters
-  // because the answer must not be recomputed then: the mode is already open, so
-  // asking the page who opened it gets "the visitor did", and the run politely
-  // declines to close a view nobody actually chose. Pressing the code twice, or
-  // double-clicking the sun again while watching -- which is the obvious thing to
-  // do -- stranded you in watch mode with no way out but Escape.
-  function beginRun(handover) {
-    if (!handover) runOpenedWatch = !document.documentElement.hasAttribute("data-sky-focus");
+  // A run started during another keeps its answer. The mode is already open by then, and
+  // asking again would strand the visitor in it.
+  function beginRun() {
+    if (!dayRun && !monthRun) {
+      runOpenedWatch = !document.documentElement.hasAttribute("data-sky-focus");
+    }
+    stopRuns();
     window.dispatchEvent(new Event("skywatchstart"));
   }
 
-  function endRun(api) {
-    api.setClock(null);
+  function stopRuns() {
+    window.clearInterval(dayRun);
+    window.clearInterval(monthRun);
+    dayRun = 0;
+    monthRun = 0;
+  }
+
+  function endRun() {
+    stopRuns();
+    window.__portfolioSky.setClock(null);
     say("back to the real hour");
     if (runOpenedWatch) window.dispatchEvent(new Event("skywatchfinish"));
   }
 
   function runTheDay() {
-    // Read before anything is cleared, or the evidence is gone.
-    var handover = !!(dayRun || monthRun);
-    if (monthRun) { window.clearInterval(monthRun); monthRun = 0; }
-    var api = sky();
-    if (!api || !api.stepClock || !api.dayArc) return;
-    if (dayRun) window.clearInterval(dayRun);
-
-    beginRun(handover);
+    beginRun();
     toTop();
-    var arc = api.dayArc();
-    var pacing = api.sunAltitudeAt ? paceArc(api, arc) : null;
+    var arc = window.__portfolioSky.dayArc();
+    var pacing = paceArc(arc);
     var started = performance.now();
     say("a whole day, thirty seconds");
 
     dayRun = window.setInterval(function () {
       var t = (performance.now() - started) / DAY_MS;
       if (t >= 1) {
-        window.clearInterval(dayRun);
-        dayRun = 0;
-        endRun(api);
+        endRun();
         return;
       }
-      // Ease the ends so the run settles into dawn and out at night instead of
-      // starting and stopping at full speed.
       var eased = t * t * (3 - 2 * t);
-      api.stepClock(new Date(arc.from + (arc.to - arc.from) * arcAt(pacing, eased)));
+      window.__portfolioSky.stepClock(new Date(arc.from + (arc.to - arc.from) * arcAt(pacing, eased)));
     }, STEP_MS);
   }
 
-  // A lunar month in about eight seconds. Stepping a whole day at a time keeps
-  // the hour of the night roughly where it was, so the sky stays dark and only
-  // the moon changes -- which is the entire point of watching it.
-  var monthRun = 0;
+  // A day at a time, so the hour of the night stays the same and only the moon changes.
   var MONTH_STEPS = 30;
   var MONTH_MS = 8000;
 
   function runTheMonth() {
-    var handover = !!(dayRun || monthRun);
-    if (dayRun) { window.clearInterval(dayRun); dayRun = 0; }
-    var api = sky();
-    if (!api || !api.stepClock || !api.clock) return;
-    if (monthRun) window.clearInterval(monthRun);
-
-    beginRun(handover);
-    var from = api.clock().getTime();
+    beginRun();
+    var from = window.__portfolioSky.clock().getTime();
     var step = 0;
     say("a lunar month, eight seconds");
 
     monthRun = window.setInterval(function () {
       step++;
       if (step > MONTH_STEPS) {
-        window.clearInterval(monthRun);
-        monthRun = 0;
-        endRun(api);
+        endRun();
         return;
       }
-      api.stepClock(new Date(from + step * 86400000));
+      window.__portfolioSky.stepClock(new Date(from + step * 86400000));
     }, MONTH_MS / MONTH_STEPS);
   }
 
   window.addEventListener("skywatchend", function () {
-    window.clearInterval(dayRun); window.clearInterval(monthRun);
-    dayRun = 0; monthRun = 0;
-    var api = sky(); if (api && api.setClock) api.setClock(null);
+    stopRuns();
+    window.__portfolioSky.setClock(null);
   });
 
-  window.addEventListener("skyrunday", function () { markUsed(); runTheDay(); });
+  window.addEventListener("skyrunday", runTheDay);
   window.addEventListener("skyrunmonth", function () {
-    markUsed();
-    // Watching the phase change only means anything against a dark sky; in
-    // daylight the moon is a pale disc and the month is invisible.
     if (!isNight()) {
       say("the month only shows in the dark. try 'night'");
       return;
@@ -289,13 +227,10 @@ import { isNight, effects, budget, motionMedia, isCoarse } from "./sky-shared.js
     reset: function () { setClock(null, "back to the real hour"); },
 
     moon: function () {
-      var api = sky();
-      if (!api || !api.setClock) return;
       toTop();
-      api.setClock("moon");
-      // The moon is below the horizon all night for much of the month, and an
-      // empty sky with a "moon" toast just looks broken.
-      say(api.moonUp && api.moonUp() ? "moonrise over vadodara" : "the moon is down tonight");
+      window.__portfolioSky.setClock("moon");
+      // For much of the month it is down all night.
+      say(window.__portfolioSky.moonUp() ? "moonrise over vadodara" : "the moon is down tonight");
     },
 
     comet: function () {
@@ -304,10 +239,8 @@ import { isNight, effects, budget, motionMedia, isCoarse } from "./sky-shared.js
         say("comets want a dark sky. try 'night'");
         return;
       }
-      if (window.__nightSkyTune && window.__nightSkyTune.cometNow) {
-        window.__nightSkyTune.cometNow();
-        say("watch the sky");
-      }
+      window.__nightSkyTune.cometNow();
+      say("watch the sky");
     },
 
     birb: putBirdUp,
@@ -334,17 +267,11 @@ import { isNight, effects, budget, motionMedia, isCoarse } from "./sky-shared.js
       say(effects.frozen ? "everything holds still" : "moving again");
     },
 
-    // The other half of `still`. Scene time is one multiplier in the shared
-    // loop, so this reaches the clouds, the corona, the lunar aura, the ridge
-    // motes, the snow, the birds and the comets at once without any of them
-    // knowing. It does not move the hour: the sun is where the sun is, and the
-    // words for walking the clock already exist.
     fast: function () {
       if (motionMedia.matches) {
         say("your system asks for less motion, so there is none to speed up");
         return;
       }
-      // Held still and then asked to go fast is a request to go fast.
       effects.frozen = false;
       effects.rate = effects.rate >= 3 ? 1 : effects.rate >= 2 ? 3 : 2;
       say(effects.rate === 1 ? "back to real time"
@@ -358,9 +285,7 @@ import { isNight, effects, budget, motionMedia, isCoarse } from "./sky-shared.js
       say(effects.ridge ? "the line everything else is measured from" : "ridge hidden");
     },
 
-    budget: function () {
-      toggleBudget();
-    }
+    budget: toggleBudget
   };
 
   var budgetPanel = null;
@@ -390,43 +315,17 @@ import { isNight, effects, budget, motionMedia, isCoarse } from "./sky-shared.js
         "<dt>terrain cells lit</dt><dd>" + budget.terrainCells + "</dd>" +
         "<dt>corona cells</dt><dd>" + budget.sunCells + "</dd>" +
         "<dt>ridge wisps</dt><dd>" + budget.wisps + "</dd>" +
-        // Daytime only, and honest about it: at night these are simply zero,
-        // which is the same thing the panel says about the corona after dark.
-        "<dt>saddle fog cells</dt><dd>" + (budget.poolCells || 0) + "</dd>" +
-        "<dt>birds aloft</dt><dd>" + (budget.birds || 0) + "</dd>" +
+        "<dt>saddle fog cells</dt><dd>" + budget.poolCells + "</dd>" +
+        "<dt>birds aloft</dt><dd>" + budget.birds + "</dd>" +
         "</dl>";
     };
     tick();
     budgetTimer = window.setInterval(tick, 500);
   }
 
-  // Longest first: "snow" ends with "now", and matching shortest-first reset the
-  // clock instead of starting the weather.
+  // Longest first, because "snow" ends in "now".
   var ORDER = Object.keys(WORDS).sort(function (a, b) { return b.length - a.length; });
   var LONGEST = ORDER[0].length;
-
-  // The eggs are worth finding but not worth advertising. If someone has been on
-  // the page a while and touched nothing, the toast mentions the key once, in
-  // its own quiet corner, and never again this session. It holds for eleven
-  // seconds because it is the only message here that asks for anything.
-  var nudged = false;
-
-  function markUsed() {
-    nudged = true;
-    try { window.sessionStorage.setItem("sky-nudged", "1"); } catch (error) {}
-  }
-
-  try { nudged = window.sessionStorage.getItem("sky-nudged") === "1"; } catch (error) {}
-
-  // Twelve seconds: long enough that the hero has been read and the nudge is not
-  // talking over it, short enough that most visitors are still here. Five felt
-  // like being interrupted mid-sentence.
-  window.setTimeout(function () {
-    // No nudge on touch: there is no keyboard to press ? on.
-    if (nudged || document.hidden || isCoarse()) return;
-    markUsed();
-    say("psst. the sky does tricks. press ?", 11000);
-  }, 12000);
 
   document.addEventListener("keydown", function (event) {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -440,19 +339,17 @@ import { isNight, effects, budget, motionMedia, isCoarse } from "./sky-shared.js
       return;
     }
     if (event.key === "?") {
-      markUsed();
       toggleSheet();
       return;
     }
 
-    // Konami runs on its own buffer, since arrows never reach the word buffer.
+    // The arrow-key code has a buffer of its own.
     var arrow = { ArrowUp: "u", ArrowDown: "d", ArrowLeft: "l", ArrowRight: "r" }[event.key];
     if (arrow || event.key === "b" || event.key === "a") {
       arrows.push(arrow || event.key);
       if (arrows.length > KONAMI.length) arrows.shift();
 
-      // Swallow the arrow only once the sequence is clearly under way, so plain
-      // arrow-key scrolling keeps working for anyone not entering the code.
+      // Taken from scrolling only once the code is clearly being typed.
       var typed = arrows.join("");
       var progress = 0;
       while (progress < typed.length && KONAMI.startsWith(typed.slice(typed.length - progress - 1))) progress++;
@@ -471,7 +368,6 @@ import { isNight, effects, budget, motionMedia, isCoarse } from "./sky-shared.js
     buffer = (buffer + event.key.toLowerCase()).slice(-LONGEST);
     for (var i = 0; i < ORDER.length; i++) {
       if (buffer.endsWith(ORDER[i])) {
-        markUsed();
         WORDS[ORDER[i]]();
         buffer = "";
         return;

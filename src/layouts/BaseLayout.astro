@@ -2,7 +2,6 @@
 import SiteIcons from "../components/SiteIcons.astro";
 import "../styles/global.css";
 import "../styles/scene-stability.css";
-import "../styles/nav-dock.css";
 
 const {
   title = "Ayaan Retiwala · Member of Technical Staff at WarpBuild",
@@ -102,6 +101,33 @@ const ogImage = new URL("/og.jpg", SITE).href;
       } catch (error) {
         // No storage: no link, and the page is correct without it.
       }
+    </script>
+    <script is:inline>
+      // View transitions fly a named element in from wherever it was, which can be
+      // thousands of pixels off screen. Unname those for the crossing so they fade.
+      // Inline because pagereveal fires before any module runs.
+      (function () {
+        var lent = [];
+        function dropUnseen(event) {
+          if (!event.viewTransition) return;
+          document.querySelectorAll(".topbar, .post-header h1, .entry-title a").forEach(function (element) {
+            var box = element.getBoundingClientRect();
+            if (box.bottom > 0 && box.top < window.innerHeight) return;
+            lent.push([element, element.style.viewTransitionName]);
+            element.style.viewTransitionName = "none";
+          });
+        }
+        function giveBack() {
+          lent.forEach(function (pair) { pair[0].style.viewTransitionName = pair[1]; });
+          lent = [];
+        }
+        window.addEventListener("pageswap", dropUnseen);
+        window.addEventListener("pagereveal", function (event) {
+          giveBack();
+          dropUnseen(event);
+          if (event.viewTransition) event.viewTransition.finished.then(giveBack, giveBack);
+        });
+      })();
     </script>
     {ambient && (
       <script is:inline>

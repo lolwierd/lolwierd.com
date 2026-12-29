@@ -3,19 +3,19 @@ const writingActive = Astro.url.pathname.startsWith("/writing");
 // One header, everywhere.
 //
 // The front page, the writing index, a post, the colophon and the 404 all render
-// the same markup so navigation never shifts between pages. Links are absolute
-// (/#work) so an anchor from /writing/ lands on the homepage rather than 404ing,
-// and the dock script is fed the same data-nav-dock hook on every page.
+// the same markup on the same line, so navigation never shifts between pages (on a
+// phone the reading pages make room for their band of ink above it). Links are absolute
+// (/#work) so an anchor from /writing/ lands on the homepage rather than 404ing.
 ---
 <div class="topbar">
   <p class="site-name">
     <a href="/">
       <svg class="site-mark" width="22" height="22" viewBox="0 0 16 16" aria-hidden="true">
         <use href="/favicon.svg?v=3#mark" />
-      </svg>ayaan retiwala <span class="site-role">· member of technical staff</span>
+      </svg>ayaan retiwala
     </a>
   </p>
-  <nav class="hero-nav" data-nav-dock aria-label="Site">
+  <nav class="hero-nav" aria-label="Site">
     <a href="/#work">work</a>
     <a href="/#projects">projects</a>
     <a href="/writing/" aria-current={writingActive ? "page" : undefined}>writing</a>
@@ -23,7 +23,3 @@ const writingActive = Astro.url.pathname.startsWith("/writing");
     <a href="/#contact">contact</a>
   </nav>
 </div>
-
-<script>
-  import "../scripts/nav-dock.js";
-</script>

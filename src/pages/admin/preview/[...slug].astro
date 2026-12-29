@@ -2,7 +2,7 @@
 import { getCollection, render } from "astro:content";
 import PageLayout from "../../../layouts/PageLayout.astro";
 import "../../../styles/writing.css";
-import { formatDate, isoDate, readingTime } from "../../../lib/writing.js";
+import { formatDate, isoDate } from "../../../lib/writing.js";
 
 // A draft, rendered exactly as the site would render it.
 //
@@ -23,7 +23,6 @@ export async function getStaticPaths() {
 
 const { post } = Astro.props;
 const { Content } = await render(post);
-const minutes = readingTime(post.body);
 ---
 
 <PageLayout
@@ -31,27 +30,17 @@ const minutes = readingTime(post.body);
   description={post.data.summary}
   noindex
 >
-  <!-- The running head, the column, the footer: the post page's own markup,
+  <!-- The column, the footer: the post page's own markup,
        because a preview whose layout differs from the page it is previewing is
        not a preview. The only thing added is the marker below, and it floats so
        that it moves nothing. -->
-  <aside class="post-rail" data-post-rail aria-hidden="true">
-    <span class="post-rail-head">
-      <span class="post-rail-title">{post.data.title}</span>
-      <span class="post-rail-section" data-rail-section></span>
-    </span>
-    <span class="post-rail-spine"></span>
-  </aside>
-
   <article class="writing-column">
     <header class="post-header">
       <h1>{post.data.title}</h1>
       <p class="post-summary">{post.data.summary}</p>
       <p class="post-meta">
         <time datetime={isoDate(post.data.date)}>{formatDate(post.data.date)}</time>
-        <span>{minutes} min</span>
         {post.data.updated && <span>updated {formatDate(post.data.updated)}</span>}
-        {post.data.tags.length > 0 && <span>{post.data.tags.join(" · ")}</span>}
         {post.data.draft && <span class="draft">draft</span>}
         <a class="preview-edit" href={`/admin#${post.id}`}>edit</a>
       </p>
@@ -62,7 +51,6 @@ const minutes = readingTime(post.body);
     </div>
 
     <footer class="post-footer">
-      <p>ayaan retiwala · vadodara</p>
       <nav aria-label="More writing">
         <a href={`/admin#${post.id}`}>edit this post</a>
         <a href="/writing/">all writing</a>
@@ -78,7 +66,6 @@ const minutes = readingTime(post.body);
   </p>
 
   <script>
-    import "../../../scripts/post-rail.js";
     import "../../../scripts/post-media.js";
   </script>
 

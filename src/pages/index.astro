@@ -2,6 +2,7 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
+import "../styles/home.css";
 ---
 
 <BaseLayout ambient>
@@ -12,241 +13,262 @@ import SiteFooter from "../components/SiteFooter.astro";
       <SiteHeader />
 
       <div class="hero-copy">
-        <h1>i build systems<br />from the <em>machine</em> up.</h1>
+        <h1>i build systems<br />from the machine up.</h1>
         <p>
-          i work on CI runners at <span class="hero-where">WarpBuild</span>. before that,
+          i work on CI runners at <a class="hero-where" href="https://www.warpbuild.com" target="_blank" rel="noreferrer">WarpBuild</a>. before that,
           i spent three years building Excloud’s public cloud, from QEMU/KVM and storage to customer APIs.
         </p>
-        <a class="hero-action" href="#work">selected work<span aria-hidden="true">↓</span></a>
+
+        <!-- Left to right. data-spot is where the light falls: x, y and two radii, in the
+             pixels of the unflipped photograph. -->
+        <div class="peaks" aria-live="polite">
+          <section data-spot="2400 1680 900 500" data-depth="near" hidden>
+            <h2>you are here</h2>
+            <p>
+              Thorong High Camp, about 4,890&nbsp;m. Thorong La, the 5,416&nbsp;m pass everyone walks up here
+              for, is behind you. the photo is flipped on this page, so don’t navigate by it.
+            </p>
+          </section>
+          <section data-spot="2480 985 230 240" hidden>
+            <h2>5,670&nbsp;m</h2>
+            <p>
+              roughly. it looks like a summit from here, but Nepal’s survey map draws it as a shoulder
+              of the next one. it’s still about as high as anything in Europe.
+            </p>
+          </section>
+          <section data-spot="2215 1005 200 230" hidden>
+            <h2>5,847&nbsp;m</h2>
+            <p>
+              the ridge that runs south from this one has a name, Goche Dhar. the summit just gets a
+              height.
+            </p>
+          </section>
+          <section data-spot="1930 1030 230 260" hidden>
+            <h2>5,902&nbsp;m</h2>
+            <p>
+              7&nbsp;m taller than Kilimanjaro. the full photo has seven summits along the top, and Nepal’s
+              own survey map names two of them. this one is a dot and a number.
+            </p>
+          </section>
+          <section data-spot="1514 1000 270 300" data-first hidden>
+            <h2>Jinjang</h2>
+            <p>
+              6,111&nbsp;m. nobody seems sure if it’s been climbed. its entry in the Himalayan Database
+              says “Climbed by Japanese in April 1983?”, question mark included. the photo is tagged
+              Annapurna&nbsp;I, but Annapurna&nbsp;I isn’t in it.
+            </p>
+          </section>
+          <section data-spot="1100 880 270 280" hidden>
+            <h2>5,898&nbsp;m</h2>
+            <p>
+              it looks taller than Jinjang next to it, but it’s 213&nbsp;m lower and 2 km closer. Nepal’s
+              survey map gives it a height and no name.
+            </p>
+          </section>
+          <section data-spot="640 610 350 190" hidden>
+            <h2>Purbung</h2>
+            <p>
+              6,500&nbsp;m. in 2021 two climbers walked up from the lodges just below where this was
+              taken and reported the first ascent. the American Alpine Journal later ran a correction:
+              someone had already been up in 2017.
+            </p>
+          </section>
+          <section data-spot="430 860 720 370" data-depth="across" hidden>
+            <h2>5,704&nbsp;m</h2>
+            <p>
+              the one in front. it looks nearly as big as Purbung because it’s only 3 km away, but it’s
+              800&nbsp;m lower. no name.
+            </p>
+          </section>
+          <section data-spot="90 610 260 230" hidden>
+            <h2>6,230&nbsp;m</h2>
+            <p>
+              the second highest mountain in this photo, after Purbung, and the map has no name for it.
+            </p>
+          </section>
+        </div>
       </div>
     </div>
-    <button class="watch-sky" data-watch-sky>
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-        <path d="M1 6V1h5m4 0h5v5m0 4v5h-5m-4 0H1v-5" />
-      </svg>
-      watch the sky
-    </button>
+    <div class="hero-tools">
+      <button data-peaks-open>which mountain is this?</button>
+      <button data-peaks-close hidden>close</button>
+      <button data-peaks-next hidden>next</button>
+      <button class="watch-sky" data-watch-sky>
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M1 6V1h5m4 0h5v5m0 4v5h-5m-4 0H1v-5" />
+        </svg>
+        watch the sky
+      </button>
+    </div>
   </header>
 
   <main class="reading-ground">
     <div class="reading-inner">
       <section class="content-section" id="work" aria-labelledby="work-title">
-        <h2 class="section-label" id="work-title">
-          <span aria-hidden="true">01</span>
-          <span>work</span>
-        </h2>
+        <h2 class="section-title" id="work-title">work</h2>
 
-        <div class="section-body">
-          <article class="experience-entry">
-            <div class="entry-sticky">
-              <header class="entry-heading">
-                <div>
-                  <h3><a href="https://www.warpbuild.com" target="_blank" rel="noreferrer">WarpBuild</a></h3>
-                  <p class="entry-role">member of technical staff</p>
-                </div>
-                <p class="entry-date">sep 2026 to now</p>
-              </header>
-            </div>
+        <article class="spread">
+          <header class="spread-margin">
+            <h3><a class="print-link" href="https://www.warpbuild.com" target="_blank" rel="noreferrer">WarpBuild</a></h3>
+            <p>member of technical staff</p>
+            <p>sep 2026 to now</p>
+          </header>
 
-            <div class="prose">
-              <p>
-                working on the infrastructure behind WarpBuild's CI runners.
-              </p>
-            </div>
-          </article>
+          <div class="spread-body">
+            <p class="summary">working on the infrastructure behind WarpBuild’s CI runners.</p>
+          </div>
+        </article>
 
-          <article class="experience-entry">
-            <div class="entry-sticky">
-              <header class="entry-heading">
-                <div>
-                  <h3><a href="https://excloud.dev" target="_blank" rel="noreferrer">Excloud</a></h3>
-                  <p class="entry-role">platform engineer</p>
-                </div>
-                <p class="entry-date">jun 2023 to aug 2026<br />remote</p>
-              </header>
-            </div>
+        <article class="spread">
+          <header class="spread-margin">
+            <h3><a class="print-link" href="https://excloud.dev" target="_blank" rel="noreferrer">Excloud</a></h3>
+            <p>platform engineer</p>
+            <p>jun 2023 to aug 2026</p>
+            <p>remote</p>
+          </header>
 
-            <p class="measurements">
-              <span class="measurements-label">when i left, aug 2026</span>
-              <span><strong>4,000+</strong> accounts</span>
-              <span><strong>380</strong> active VMs</span>
-              <span><strong>140</strong> managed Postgres clusters</span>
-              <span><strong>20+</strong> internal services</span>
+          <div class="spread-body">
+            <p class="summary">
+              i joined for a frontend role and ended up working on Firecracker a couple of days
+              later. i stayed for three years, working on compute, storage, managed Kubernetes,
+              and the APIs and tools customers used.
             </p>
 
-            <div class="prose">
-              <p>
-                i joined for a frontend role and ended up working on Firecracker a couple of days
-                later. i stayed for three years, working on compute, storage, managed Kubernetes,
-                and the APIs and tools customers used.
-              </p>
-            </div>
+            <p class="summary">
+              when i left in aug 2026, it had 4,000+ accounts, 380 active VMs, 140 managed Postgres
+              clusters and 20+ internal services.
+            </p>
 
-            <dl class="work-notes">
-              <div>
-                <dt>compute</dt>
-                <dd>
-                  the Go control plane for QEMU/KVM: VM lifecycle APIs, rescue boot, volume attach
-                  and cleanup, subnet operations, bare-metal host setup, and reconciliation after failed
-                  transitions.
-                </dd>
-              </div>
-              <div>
-                <dt>block storage</dt>
-                <dd>
-                  a storage engine using SPDK and NVMe-oF, connected to QEMU guests through VFIO-user.
-                  a reconciler compares live bdev, lvol and RAID state with the database and recovers
-                  from crashes during provisioning.
-                </dd>
-              </div>
-              <div>
-                <dt>kubernetes</dt>
-                <dd>
-                  managed Kubernetes: control-plane and worker bootstrap, OIDC and JWKS,
-                  short-lived join credentials, Cilium and CoreDNS, a CSI driver with attach, mount,
-                  resize and failover, and a Karpenter cloud provider.
-                </dd>
-              </div>
-            </dl>
+            <ul class="did">
+              <li>
+                the Go control plane for QEMU/KVM: VM lifecycle APIs, rescue boot, volume attach
+                and cleanup, subnet operations, bare-metal host setup, and reconciliation after failed
+                transitions.
+              </li>
+              <li>
+                a storage engine using SPDK and NVMe-oF, connected to QEMU guests through VFIO-user.
+                a reconciler compares live bdev, lvol and RAID state with the database and recovers
+                from crashes during provisioning.
+              </li>
+              <li>
+                managed Kubernetes: control-plane and worker bootstrap, OIDC and JWKS,
+                short-lived join credentials, Cilium and CoreDNS, a CSI driver with attach, mount,
+                resize and failover, and a Karpenter cloud provider.
+              </li>
+            </ul>
 
             <details class="more-work">
               <summary>networking, live migration and 5 more</summary>
-              <dl class="work-notes">
-                <div>
-                  <dt>identity / objects</dt>
-                  <dd>
-                    identity and account services: IMDS tokens, Valkey-backed caching, IAM
-                    authorization, encrypted secrets. also the S3-compatible object storage API with
-                    multipart uploads, presigned URLs and SigV4 checksums.
-                  </dd>
-                </div>
-                <div>
-                  <dt>managed data</dt>
-                  <dd>
-                    managed Postgres and Kafka/Streams, using the compute and DNS services to provision
-                    nodes, replicas and brokers. this also covered topics, users and ACLs.
-                  </dd>
-                </div>
-                <div>
-                  <dt>networking</dt>
-                  <dd>
-                    an AF_PACKET ARP/NDP proxy with BPF filtering, VLAN handling, rate limits, GARP and
-                    IPv6 DAD, plus authoritative DNS with AXFR, IXFR, TSIG and weighted records.
-                  </dd>
-                </div>
-                <div>
-                  <dt>shared libraries</dt>
-                  <dd>
-                    Go libraries used by every service on the platform: an HTTP framework that generates
-                    OpenAPI 3.1 from Go types using reflection, shared error and domain types, and
-                    OpenTelemetry middleware.
-                  </dd>
-                </div>
-                <div>
-                  <dt>developer tools</dt>
-                  <dd>
-                    code generation from the OpenAPI 3.1 specs of eight services, producing an SDK,
-                    a CLI with 20 command groups, and a Terraform provider with 30 resources and
-                    13 data sources.
-                  </dd>
-                </div>
-                <div>
-                  <dt>console / delivery</dt>
-                  <dd>
-                    the Next.js console for compute, buckets, Streams, secrets, billing and security
-                    groups, with an authenticated instance terminal using Xterm and WebSockets. i also
-                    worked on ephemeral CI runners using Firecracker on our own hardware, usage-based
-                    billing, and the docs site.
-                  </dd>
-                </div>
-                <div>
-                  <dt>live migration</dt>
-                  <dd>
-                    i rebuilt the disk migration tool with resumable sender and receiver sessions,
-                    checkpointing, pinned per-session TLS, heartbeats and idempotent thaw recovery.
-                  </dd>
-                </div>
-              </dl>
+              <ul class="did">
+                <li>
+                  identity and account services: IMDS tokens, Valkey-backed caching, IAM
+                  authorization, encrypted secrets. also the S3-compatible object storage API with
+                  multipart uploads, presigned URLs and SigV4 checksums.
+                </li>
+                <li>
+                  managed Postgres and Kafka/Streams, using the compute and DNS services to provision
+                  nodes, replicas and brokers. this also covered topics, users and ACLs.
+                </li>
+                <li>
+                  an AF_PACKET ARP/NDP proxy with BPF filtering, VLAN handling, rate limits, GARP and
+                  IPv6 DAD, plus authoritative DNS with AXFR, IXFR, TSIG and weighted records.
+                </li>
+                <li>
+                  Go libraries used by every service on the platform: an HTTP framework that generates
+                  OpenAPI 3.1 from Go types using reflection, shared error and domain types, and
+                  OpenTelemetry middleware.
+                </li>
+                <li>
+                  code generation from the OpenAPI 3.1 specs of eight services, producing an SDK,
+                  a CLI with 20 command groups, and a Terraform provider with 30 resources and
+                  13 data sources.
+                </li>
+                <li>
+                  the Next.js console for compute, buckets, Streams, secrets, billing and security
+                  groups, with an authenticated instance terminal using Xterm and WebSockets. i also
+                  worked on ephemeral CI runners using Firecracker on our own hardware, usage-based
+                  billing, and the docs site.
+                </li>
+                <li>
+                  i rebuilt the disk migration tool with resumable sender and receiver sessions,
+                  checkpointing, pinned per-session TLS, heartbeats and idempotent thaw recovery.
+                </li>
+              </ul>
             </details>
-
-            <p class="stack">
-              <span>Go</span><span>C</span><span>TypeScript</span><span>Swift</span><span>Python</span>
-              <span>Kubernetes</span><span>QEMU/KVM</span><span>Firecracker</span><span>SPDK</span>
-              <span>NVMe-oF</span><span>VFIO-user</span><span>CSI</span><span>Karpenter</span>
-              <span>Linux</span><span>PostgreSQL</span><span>Valkey</span><span>ClickHouse</span>
-              <span>Kafka</span><span>OpenTelemetry</span><span>OpenAPI 3.1</span><span>Terraform</span>
-              <span>Next.js</span><span>React</span><span>Electron</span><span>DNS</span>
-              <span>HTTP/2</span><span>TLS</span>
-            </p>
-          </article>
-        </div>
+          </div>
+        </article>
       </section>
 
       <section class="content-section" id="projects" aria-labelledby="projects-title">
-        <h2 class="section-label" id="projects-title">
-          <span aria-hidden="true">02</span>
-          <span>projects</span>
-        </h2>
+        <h2 class="section-title" id="projects-title">projects</h2>
 
-        <div class="section-body">
-          <div class="project-list">
-            <article class="project-row">
-              <header>
-                <h3><a href="https://github.com/excloud-dev/dbconsole" rel="noreferrer">DBConsole</a></h3>
-                <p class="tags"><span>electron</span><span>postgres</span></p>
-              </header>
-              <p>
-                a Postgres client for the web and macOS. it streams query results, draws schema graphs,
-                and checks for destructive queries. it also keeps query history and supports encrypted
-                query sync.
-              </p>
-            </article>
+        <article class="spread">
+          <header class="spread-margin">
+            <h3><a class="print-link" href="https://github.com/excloud-dev/dbconsole" rel="noreferrer">DBConsole</a></h3>
+          </header>
 
-            <article class="project-row">
-              <header>
-                <h3><a href="https://github.com/lolwierd/cb-manager" rel="noreferrer">CBManager</a></h3>
-                <p class="tags"><span>swift</span><span>appkit</span><span>sqlite</span><span>vision</span></p>
-              </header>
-              <p>
-                a native macOS clipboard manager. search your history, paste an item back into the app
-                you're using, or extract text from a copied image. history is stored locally in SQLite.
-              </p>
-              <figure class="project-preview">
-                <a href="/assets/cbmanager.webp" aria-label="View CBManager screenshot at full size"><img src="/assets/cbmanager.webp" width="1400" height="909" loading="lazy" alt="CBManager: clipboard history on the left and a preview of the selected item on the right." /></a>
-                <figcaption>CBManager · clipboard history and item preview</figcaption>
-              </figure>
-            </article>
-
-            <article class="project-row">
-              <header>
-                <h3><a href="https://github.com/lolwierd/rig" rel="noreferrer">Rig</a></h3>
-                <p class="tags"><span>react</span><span>fastify</span><span>websockets</span></p>
-              </header>
-              <p>
-                a web UI for running coding agents on my machines from my phone. it shows tool calls
-                as they happen and lets me stop or resume a session.
-              </p>
-            </article>
-
-            <article class="project-row">
-              <header>
-                <h3><a href="https://github.com/lolwierd/tachyon" rel="noreferrer">Tachyon</a></h3>
-                <p class="tags"><span>pwa</span><span>offline-first</span></p>
-              </header>
-              <p>
-                a manga reader with offline downloads, auto-scroll, source adapters and AniList sync.
-                the tests cover async state changes and race conditions.
-              </p>
-            </article>
+          <div class="spread-body">
+            <p class="summary">
+              a Postgres client for the web and macOS. it streams query results, draws schema graphs,
+              and checks for destructive queries. it also keeps query history and supports encrypted
+              query sync.
+            </p>
           </div>
+        </article>
 
-          <p class="project-note">
-            more projects, experiments, and unfinished stuff are on <a href="https://github.com/lolwierd" rel="noreferrer">GitHub</a>.
+        <article class="spread">
+          <header class="spread-margin">
+            <h3><a class="print-link" href="https://github.com/lolwierd/cb-manager" rel="noreferrer">CBManager</a></h3>
+          </header>
+
+          <div class="spread-body">
+            <p class="summary">
+              a native macOS clipboard manager. search your history, paste an item back into the app
+              you're using, or extract text from a copied image. history is stored locally in SQLite.
+            </p>
+            <a class="shot" href="/assets/cbmanager.webp" aria-label="View CBManager screenshot at full size"><img src="/assets/cbmanager.webp" width="1400" height="909" loading="lazy" alt="CBManager: clipboard history on the left and a preview of the selected item on the right." /></a>
+          </div>
+        </article>
+
+        <article class="spread">
+          <header class="spread-margin">
+            <h3><a class="print-link" href="https://github.com/lolwierd/rig" rel="noreferrer">Rig</a></h3>
+          </header>
+
+          <div class="spread-body">
+            <p class="summary">
+              a web UI for running coding agents on my machines from my phone. it shows tool calls
+              as they happen and lets me stop or resume a session.
+            </p>
+          </div>
+        </article>
+
+        <article class="spread">
+          <header class="spread-margin">
+            <h3><a class="print-link" href="https://github.com/lolwierd/tachyon" rel="noreferrer">Tachyon</a></h3>
+          </header>
+
+          <div class="spread-body">
+            <p class="summary">
+              a manga reader with offline downloads, auto-scroll, source adapters and AniList sync.
+              the tests cover async state changes and race conditions.
+            </p>
+          </div>
+        </article>
+
+        <div class="spread-rest">
+          <p class="summary">
+            more projects, experiments, and unfinished stuff are on <a class="print-link" href="https://github.com/lolwierd" rel="noreferrer">GitHub</a>.
           </p>
         </div>
       </section>
 
-      <SiteFooter includeJumps id="contact" />
+      <SiteFooter address id="contact" />
     </div>
   </main>
+
+  <script>
+    import "../scripts/ink-edge.js";
+    import "../scripts/peaks.js";
+  </script>
 </BaseLayout>

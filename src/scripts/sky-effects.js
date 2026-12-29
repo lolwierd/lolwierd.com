@@ -1,15 +1,10 @@
-// Optional scene effects, drawn by twilight-sky.js on top of its cached base.
-//
-// They live here rather than in that file because none of them belong to the
-// sky's normal job: they only exist because someone typed a word. Keeping them
-// separate means the everyday render path stays readable.
+// What twilight-sky.js draws over its cached sky: the moon, the constellations, the rings
+// around whatever is pointed at, and the extras that take a typed word.
 
-import { clamp, smoothstep, hashUnit, hash2, bayerThreshold, flickerOffset, effects } from "./sky-shared.js";
+import { clamp, smoothstep, hashUnit, hash2, bayerThreshold, flickerOffset, cssColor, VADODARA } from "./sky-shared.js";
 
 var flakes = null;
 var flakeKey = "";
-
-// ── snow ────────────────────────────────────────────────────────────────────
 
 export function drawSnow(ctx, state, now) {
   var key = state.width + "x" + state.height;
@@ -21,7 +16,7 @@ export function drawSnow(ctx, state, now) {
       flakes.push({
         x: hashUnit(i * 3.7) * state.width,
         y: hashUnit(i * 8.1) * state.height,
-        // Depth: near flakes fall faster, drift wider and sit brighter.
+        // 1 is nearest.
         depth: 0.35 + hashUnit(i * 1.9) * 0.65,
         sway: (6 + hashUnit(i * 5.3) * 22) * state.dpr,
         period: 3200 + hashUnit(i * 6.7) * 5200,
@@ -47,10 +42,7 @@ export function drawSnow(ctx, state, now) {
   ctx.globalAlpha = 1;
 }
 
-// ── constellations ──────────────────────────────────────────────────────────
-
-// Right ascension in hours, declination in degrees. A small catalogue: the
-// figures that are actually recognisable, not a full sky survey.
+// Right ascension in hours, declination in degrees.
 var STARS = {
   dubhe: [11.062, 61.75], merak: [11.031, 56.38], phecda: [11.897, 53.69],
   megrez: [12.257, 57.03], alioth: [12.900, 55.96], mizar: [13.399, 54.93],
@@ -74,8 +66,6 @@ var STARS = {
   zosma: [11.235, 20.52], adhafera: [10.278, 23.42]
 };
 
-// Grouped by constellation rather than kept as loose polylines, so a figure can
-// name itself when you point at it.
 var FIGURES = [
   {
     id: "ursa-major", name: "ursa major", gloss: "the great bear",
@@ -111,19 +101,17 @@ var FIGURES = [
 ];
 
 var RAD = Math.PI / 180;
-var LAT = 22.3072;
-var LON = 73.1812;
 
 function localSiderealDegrees(date) {
   var d = date.valueOf() / 86400000 - 10957.5;
-  return (((18.697374558 + 24.06570982441908 * d) % 24) * 15 + LON + 360) % 360;
+  return (((18.697374558 + 24.06570982441908 * d) % 24) * 15 + VADODARA.longitude + 360) % 360;
 }
 
-// Equatorial to horizontal for Vadodara.
+// Equatorial to horizontal, in degrees.
 function altAz(raHours, decDegrees, lst) {
   var ha = (lst - raHours * 15) * RAD;
   var dec = decDegrees * RAD;
-  var lat = LAT * RAD;
+  var lat = VADODARA.latitude * RAD;
   var sinAlt = Math.sin(dec) * Math.sin(lat) + Math.cos(dec) * Math.cos(lat) * Math.cos(ha);
   var alt = Math.asin(clamp(sinAlt, -1, 1));
   var az = Math.atan2(
@@ -133,16 +121,8 @@ function altAz(raHours, decDegrees, lst) {
   return { alt: alt / RAD, az: ((az / RAD + 180) % 360 + 360) % 360 };
 }
 
-// The frame faces due south. That is not a guess: the sun already crosses it
-// left to right, which in the northern hemisphere only happens looking south,
-// and the Annapurna Circuit's most photographed stretch does look south at the
-// massif. Reusing the sun's own anchors -- it rises at 0.13 of the width and
-// sets at 0.87 -- puts both bodies on one projection instead of two that merely
-// happened to agree about which way was east.
-//
-// Azimuth used to map 0-360 straight across the frame, which wrapped the
-// northern sky onto both edges: stars behind the camera were drawn in front of
-// it. Anything more than VIEW_HALF from the bearing is now simply out of shot.
+// The frame looks due south. East and west are where the sun rises and sets, and anything
+// behind the camera is left out.
 var VIEW_BEARING = 180;
 var VIEW_EAST_X = 0.13;
 var VIEW_WEST_X = 0.87;
@@ -150,9 +130,6 @@ var VIEW_HALF = 105;
 
 function project(pos, state) {
   var offset = pos.az - VIEW_BEARING;
-  if (offset > 180) offset -= 360;
-  if (offset < -180) offset += 360;
-
   var quarter = (VIEW_WEST_X - VIEW_EAST_X) / 2;
   return {
     x: (0.5 + (offset / 90) * quarter) * state.width,
@@ -161,7 +138,7 @@ function project(pos, state) {
   };
 }
 
-// Published in CSS pixels so the readout can work out what you are pointing at.
+// For the readout, in CSS pixels.
 export var figureHits = [];
 
 export function drawConstellations(ctx, state, date, highlight, hovered) {
@@ -172,22 +149,16 @@ export function drawConstellations(ctx, state, date, highlight, hovered) {
   }
 
   var core = Math.max(1, Math.round(state.dpr));
-  var scale = state.dpr;
   figureHits = [];
   ctx.save();
 
   for (var f = 0; f < FIGURES.length; f++) {
     var figure = FIGURES[f];
     var isHovered = hovered === figure.id;
-    // Drawn at every dark hour now, but barely: the figures should be something
-    // you notice after a while, not a diagram laid over the photograph. Typing
-    // "stars" lifts them, and pointing at one lifts it further.
-    var lineAlpha = isHovered ? 0.5 : highlight ? 0.26 : 0.1;
-    var starAlpha = isHovered ? 1 : highlight ? 0.8 : 0.5;
-
+    // Faint enough to be found rather than seen.
+    ctx.globalAlpha = isHovered ? 0.5 : highlight ? 0.26 : 0.1;
     ctx.strokeStyle = "#8f9bb3";
     ctx.lineWidth = Math.max(1, state.dpr * (isHovered ? 0.9 : 0.7));
-    ctx.globalAlpha = lineAlpha;
 
     var seen = {};
     var pts = [];
@@ -197,31 +168,31 @@ export function drawConstellations(ctx, state, date, highlight, hovered) {
       for (var i = 0; i < run.length - 1; i++) {
         var a = points[run[i]];
         var b = points[run[i + 1]];
-        if (!a || !b || !a.up || !b.up) continue;
+        if (!a.up || !b.up) continue;
         if (a.y >= state.skyline[clamp(Math.round(a.x), 0, state.width - 1)]) continue;
         if (b.y >= state.skyline[clamp(Math.round(b.x), 0, state.width - 1)]) continue;
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
         ctx.stroke();
-        seen[run[i]] = a; seen[run[i + 1]] = b;
+        seen[run[i]] = a;
+        seen[run[i + 1]] = b;
       }
     }
 
-    ctx.globalAlpha = starAlpha;
+    ctx.globalAlpha = isHovered ? 1 : highlight ? 0.8 : 0.5;
     ctx.fillStyle = "#eee6d8";
     for (var key in seen) {
       var p = seen[key];
-      var sx = Math.round(p.x), sy = Math.round(p.y);
+      var sx = Math.round(p.x);
+      var sy = Math.round(p.y);
       if (sx < 0 || sx >= state.width) continue;
       ctx.fillRect(sx - core, sy, core * 3, core);
       ctx.fillRect(sx, sy - core, core, core * 3);
-      pts.push(sx / scale, sy / scale);
+      pts.push(sx / state.dpr, sy / state.dpr);
     }
 
-    // The stars themselves, not a bounding box round them. Scorpius sprawls
-    // across a third of the sky and its box swallowed the moon and a great deal
-    // of empty air with it.
+    // Its stars, not a box around them: Scorpius is a third of the sky wide.
     if (pts.length) {
       figureHits.push({
         id: figure.id, name: figure.name, gloss: figure.gloss, ref: figure.ref, pts: pts
@@ -232,27 +203,20 @@ export function drawConstellations(ctx, state, date, highlight, hovered) {
   ctx.restore();
 }
 
-// ── touch feedback ─────────────────────────────────────────────────────────
+var PULSE_MS = 620;
 
-export var PULSE_MS = 620;
-
-// A ring of dithered motes just outside the disc. Drawn in the same halftone
-// language as everything else rather than as a CSS glow, because the bodies live
-// on the canvas and a smooth glow would be the only soft edge on the page.
-export function drawBodyHalo(ctx, state, body, ink, strength, now) {
-  if (!body || strength <= 0.01) return;
+// A dithered rim around the body under the pointer. Narrow and dense, or it is lost in
+// the sun's corona.
+export function drawBodyHalo(ctx, state, body, ink, now) {
+  if (!body) return;
   var core = Math.max(1, Math.round(state.dpr));
-  // A tight, dense rim rather than a soft bloom. The sun already has a corona
-  // filling everything out to three radii, so a faint ring in the same accent
-  // had nothing to read against -- this cuts a bright edge instead.
   var inner = body.r * 1.02;
-  var outer = body.r * (1.02 + 0.16 * strength);
-  var step = core;
+  var outer = body.r * 1.18;
 
   ctx.save();
   ctx.fillStyle = ink;
-  for (var y = Math.floor(body.y - outer); y <= body.y + outer; y += step) {
-    for (var x = Math.floor(body.x - outer); x <= body.x + outer; x += step) {
+  for (var y = Math.floor(body.y - outer); y <= body.y + outer; y += core) {
+    for (var x = Math.floor(body.x - outer); x <= body.x + outer; x += core) {
       if (x < 0 || x >= state.width || y < 0 || y >= state.skyline[clamp(Math.round(x), 0, state.width - 1)]) continue;
       var dx = x - body.x;
       var dy = y - body.y;
@@ -260,16 +224,16 @@ export function drawBodyHalo(ctx, state, body, ink, strength, now) {
       if (d < inner || d > outer) continue;
       var band = 1 - (d - inner) / Math.max(1, outer - inner);
       if (hashUnit(x * 0.31 + y * 0.57 + Math.floor(now / 220)) > 0.35 + band * 0.55) continue;
-      ctx.globalAlpha = clamp((0.45 + band * 0.5) * strength, 0, 0.95);
+      ctx.globalAlpha = 0.45 + band * 0.5;
       ctx.fillRect(x, y, core, core);
     }
   }
   ctx.restore();
 }
 
-// A single ring travelling outward once, on click.
+// A ring travelling outward once, on a click. False once it is over.
 export function drawBodyPulse(ctx, state, body, ink, pulse, now) {
-  if (!body || !pulse) return false;
+  if (!body) return false;
   var t = (now - pulse.start) / PULSE_MS;
   if (t < 0 || t > 1) return false;
 
@@ -286,53 +250,38 @@ export function drawBodyPulse(ctx, state, body, ink, pulse, now) {
     var y = Math.round(body.y + Math.sin(angle) * radius);
     if (x < 0 || x >= state.width || y < 0 || y >= state.skyline[clamp(x, 0, state.width - 1)]) continue;
     if (hashUnit(i * 1.7 + Math.floor(now / 90)) > 0.72) continue;
-    ctx.globalAlpha = clamp(fade * 0.75, 0, 0.8);
+    ctx.globalAlpha = fade * 0.75;
     ctx.fillRect(x, y, core, core);
   }
   ctx.restore();
   return true;
 }
 
-// ── ridge ──────────────────────────────────────────────────────────────────
-
-// The skyline the renderer extracted from the photograph, drawn back over it.
-// Everything else on this page depends on that one array -- where the sun is
-// allowed to sit, where stars get culled, how high the copy is lifted -- and it
-// is otherwise completely invisible.
+// The skyline that everything else is measured from.
 export function drawRidge(ctx, state) {
-  var skyline = state.skyline;
-  if (!skyline) return;
-  var accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#9d4429";
-
   ctx.save();
-  ctx.strokeStyle = accent;
+  ctx.strokeStyle = cssColor("--accent", "#9d4429");
   ctx.lineWidth = Math.max(1, state.dpr);
   ctx.globalAlpha = 0.85;
   ctx.beginPath();
   var started = false;
   for (var x = 0; x < state.width; x++) {
-    var y = skyline[x];
+    var y = state.skyline[x];
     if (y <= 0 || y >= state.height) continue;
-    if (!started) { ctx.moveTo(x, y); started = true; }
-    else ctx.lineTo(x, y);
+    if (started) ctx.lineTo(x, y);
+    else ctx.moveTo(x, y);
+    started = true;
   }
   ctx.stroke();
   ctx.restore();
 }
 
-// ── moon ────────────────────────────────────────────────────────────────────
-
-// The moon used to be drawn by sky-v3, underneath the layer that paints the
-// sky, and only once the sky was fully dark. That made the one thing everybody
-// has actually seen -- a moon hanging in a sunset -- impossible. It lives up
-// here now, and shows whenever it is above the horizon.
-
 var MOON_BAND = 0.11;
 var MOON_AMP = 0.12;
 
 export function buildMoon(state) {
-  var moon = state.celestial && state.celestial.moon;
-  if (!moon || !moon.visible) return null;
+  var moon = state.celestial.moon;
+  if (!moon.visible) return null;
 
   var dpr = state.dpr;
   var core = Math.max(1, Math.round(dpr));
@@ -344,14 +293,10 @@ export function buildMoon(state) {
   var sin = Math.sin(moon.limbAngle);
   var seed = state.width * 47 + state.height * 61 + 4409;
 
-  // In full daylight a washed-out moon reads as a smudge behind the text rather
-  // than as the moon, so it is not drawn at all until the sun is near the
-  // horizon. It fades up through golden hour and is at full strength once the
-  // sun is properly down -- which is also every hour the typed commands land on.
+  // Not drawn in full daylight, when it is only a smudge behind the text.
   var reveal = 1 - smoothstep(-4, 4, state.celestial.sun.altitude);
   if (reveal < 0.03) return null;
   var strength = 0.45 + reveal * 0.55;
-  var discStrength = strength;
 
   var solid = [];
   var marginal = [];
@@ -361,8 +306,7 @@ export function buildMoon(state) {
       var distance = Math.sqrt(dx * dx + dy * dy);
       if (distance > radius) continue;
 
-      // Terminator: which side of the disc the sun is lighting, tilted by the
-      // limb angle so the crescent points the right way for the hour.
+      // Turned, so the crescent points the way it does at this hour.
       var rx = dx * cos - dy * sin;
       var ry = dx * sin + dy * cos;
       var rowHalf = Math.sqrt(Math.max(0, radius * radius - ry * ry));
@@ -378,7 +322,7 @@ export function buildMoon(state) {
       var density = 1 - edge * 0.76;
       if (hash2(dx, dy, seed) < 0.035 + edge * 0.08) continue;
 
-      var alpha = (0.66 + (1 - edge) * 0.24) * discStrength;
+      var alpha = (0.66 + (1 - edge) * 0.24) * strength;
       var bayer = bayerThreshold(px / core, py / core);
       var margin = density >= 0.98 ? 1 : density - bayer;
 
@@ -389,7 +333,7 @@ export function buildMoon(state) {
     }
   }
 
-  // A ring of motes around the limb, brighter on the lit side, breathing slowly.
+  // Motes around the limb, brighter on the lit side.
   var aura = [];
   var rays = state.portrait ? 68 : 92;
   for (var ray = 0; ray < rays; ray++) {
@@ -423,7 +367,15 @@ export function buildMoon(state) {
     });
   }
 
-  return { solid: solid, marginal: marginal, aura: aura, core: core, width: state.width, skyline: state.skyline, centre: { x: x, y: y, r: radius } };
+  return {
+    solid: solid,
+    marginal: marginal,
+    aura: aura,
+    core: core,
+    width: state.width,
+    skyline: state.skyline,
+    centre: { x: x, y: y, r: radius }
+  };
 }
 
 export function paintMoonSolids(ctx, scene, ink) {
@@ -436,9 +388,6 @@ export function paintMoonSolids(ctx, scene, ink) {
   ctx.globalAlpha = 1;
 }
 
-// The moon does not twinkle -- it has no atmosphere to twinkle through -- but
-// its dithered limb can breathe, and the aura around it drifts. Enough motion
-// to notice, not enough to look like a star.
 export function drawMoon(ctx, scene, ink, now, still) {
   if (!scene) return;
   ctx.fillStyle = ink;

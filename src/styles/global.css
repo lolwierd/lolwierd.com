@@ -1,12 +1,31 @@
-/* Departure Mono is a pixel face with a designed grid, so every size that uses
-   it is pinned to whole pixels. At fractional sizes it blurs and loses the
-   thing it is for. OFL, 22KB, one weight. */
+/* Departure Mono is drawn on an 11-unit grid, so it is only sharp at 11px and
+   multiples of it. OFL, one weight. */
 @font-face {
   font-family: "Departure Mono";
   src: url("/DepartureMono-Regular.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
+}
+
+/* The fallback for Iowan Old Style, which only Apple devices have. size-adjust
+   matches Iowan's x-height. OFL. */
+@font-face {
+  font-family: "Petrona";
+  src: url("/Petrona-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  size-adjust: 106%;
+}
+
+@font-face {
+  font-family: "Petrona";
+  src: url("/Petrona-latin-italic.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+  size-adjust: 106%;
 }
 
 :root {
@@ -19,27 +38,43 @@
   --ink-faint: #625f58;
   --rule: rgba(35, 35, 34, 0.16);
   --accent: #9d4429;
-  --canvas-ink: #293039;
+  --foot: #3b393e;
+  --loose: var(--foot);
   /* The ground the current inks were chosen against. Usually the page, but not
      in the hero through civil twilight, where the inks stay dark over a lit sky. */
   --knockout: var(--page);
-  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --serif: "Iowan Old Style", "Petrona", "Palatino Linotype", Palatino, Georgia, serif;
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   --mono: "Departure Mono", "SF Mono", "Cascadia Mono", ui-monospace, Menlo, monospace;
   --frame: 88rem;
+  --gutter: clamp(1.25rem, 5.2vw, 5.5rem);
+
+  /* Departure Mono. --label-lg drops to 11px on 1x displays, below. */
+  --label: 11px;
+  --label-lg: 13px;
+  --pixel: 22px;
+
+  /* A margin that says what a thing is, and the body that says it. Every page. */
+  --margin-col: minmax(11rem, 3fr) minmax(0, 9fr);
+  --margin-gap: clamp(1.75rem, 4vw, 3.75rem);
+
+  /* How far the range runs past the first viewport. Must stay under a tenth of the
+     shortest hero, which is all the spare photograph sky-v3 has. */
+  --seam: 64px;
+  --seam-tile: url("/assets/seam.png");
 
   /* The measurements of a page of prose. writing.css sets the post body from
      these and admin.css sets the editor from the same ones, so the thing being
      written and the thing being read cannot drift apart. */
-  --prose-size: 1.02rem;
-  --prose-leading: 1.65;
-  --prose-h2: clamp(1.35rem, 2vw, 1.65rem);
-  --prose-h3: 1.15rem;
-  --prose-code: 0.85em;
+  --prose-size: 1.125rem;
+  --prose-leading: 1.6;
+  --prose-h2: clamp(1.5rem, 2.2vw, 1.8rem);
+  --prose-h3: 1.28rem;
+  --prose-pre: 13px;
   --prose-indent: 1.15rem;
   /* One measure for a page of prose, wherever it is set: a post, and the editor
      the post is written in. Changing it changes both, which is the point. */
-  --measure: 42rem;
+  --measure: 41rem;
 }
 
 /* Night follows the sun over Vadodara, not the visitor's OS theme: the scene is a
@@ -55,7 +90,8 @@
     --ink-faint: #908b81;
     --rule: rgba(224, 216, 201, 0.16);
     --accent: #dc7950;
-    --canvas-ink: #e2d8c7;
+    --foot: #25364e;
+    --loose: #5a7192;
 }
 
 /* Without JS the attribute is never set, so fall back to the OS preference.
@@ -71,9 +107,47 @@
     --ink-faint: #908b81;
     --rule: rgba(224, 216, 201, 0.16);
     --accent: #dc7950;
-    --canvas-ink: #e2d8c7;
+    --foot: #25364e;
+    --loose: #5a7192;
   }
 }
+
+@media (max-width: 760px) {
+  :root { --gutter: 1.15rem; }
+}
+
+@media (min-resolution: 1.5dppx) {
+  :root { --seam-tile: url("/assets/seam-2x.png"); }
+}
+
+@media (max-resolution: 1.4dppx) {
+  :root { --label-lg: 11px; }
+}
+
+/* Between pages the masthead stays put and a title travels from the list to its
+   post. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+
+  .topbar { view-transition-name: masthead; }
+
+  ::view-transition-group(*) {
+    animation-duration: 380ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) { animation-duration: 220ms; }
+
+  ::view-transition-old(.post-title) { display: none; }
+  ::view-transition-new(.post-title) { animation: none; height: auto; }
+
+  /* No partner on the other page: fade with the rest. */
+  ::view-transition-old(.post-title):only-child { display: block; animation-duration: 220ms; }
+  ::view-transition-new(.post-title):only-child { animation: title-in 220ms both; }
+}
+
+@keyframes title-in { from { opacity: 0; } }
 
 /* The one place the accent is allowed to fill rather than mark. Selecting text
    is the reader taking hold of it, and the page has exactly one colour. */
@@ -104,26 +178,16 @@ body {
 
 a {
   color: var(--accent);
-  text-decoration-color: color-mix(in srgb, var(--accent) 58%, transparent);
-  text-decoration-thickness: 0.06em;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-decoration-thickness: 1px;
   text-underline-offset: 0.23em;
 }
 
-a:hover {
-  text-decoration-color: var(--accent);
-  text-decoration-thickness: 0.09em;
-}
+a:hover { text-decoration-color: currentColor; }
 
 code,
 .site-name,
 .hero-nav,
-.section-label,
-.entry-role,
-.entry-date,
-.work-notes dt,
-.project-row header p,
-.measurements,
-.project-note,
 .site-footer {
   font-family: var(--mono);
 }
@@ -162,7 +226,7 @@ a { -webkit-tap-highlight-color: transparent; }
   border: 1px solid var(--rule);
   background: var(--page);
   color: var(--ink-dim);
-  font: 0.62rem/1 var(--mono);
+  font: var(--label)/1 var(--mono);
   opacity: 0;
   transform: translateY(0.4rem);
   transition: opacity 260ms ease, transform 260ms ease;
@@ -193,20 +257,21 @@ a { -webkit-tap-highlight-color: transparent; }
 .sky-readout[data-visible] {
   opacity: 1;
   transform: translateY(0);
-  pointer-events: auto;
 }
+
+.sky-readout[data-visible][data-link] { pointer-events: auto; }
 
 .sky-readout-title {
   margin: 0;
   color: var(--ink-strong);
-  font-size: 0.62rem;
+  font-size: var(--label);
   letter-spacing: 0.03em;
 }
 
 .sky-readout-facts {
   margin: 0.4rem 0 0;
   color: var(--ink-dim);
-  font-size: 0.58rem;
+  font-size: var(--label);
   line-height: 1.65;
 }
 
@@ -216,7 +281,7 @@ a { -webkit-tap-highlight-color: transparent; }
   display: inline-block;
   margin-top: 0.5rem;
   color: var(--accent);
-  font-size: 0.56rem;
+  font-size: var(--label);
   text-decoration: none;
 }
 
@@ -232,7 +297,7 @@ a { -webkit-tap-highlight-color: transparent; }
   bottom: 1.25rem;
   left: 1.25rem;
   z-index: 31;
-  width: min(24rem, calc(100vw - 2.5rem));
+  width: min(27.5rem, calc(100vw - 2.5rem));
   padding: 1.1rem 1.25rem 0.95rem;
   border: 1px solid var(--rule);
   background: var(--page);
@@ -252,7 +317,7 @@ a { -webkit-tap-highlight-color: transparent; }
 .sky-sheet-foot {
   margin: 0;
   color: var(--accent);
-  font-size: 0.58rem;
+  font-size: var(--label);
   letter-spacing: 0.05em;
 }
 
@@ -266,7 +331,7 @@ a { -webkit-tap-highlight-color: transparent; }
   border: 1px solid var(--rule);
   background: var(--page);
   font-family: var(--mono);
-  font-size: 0.56rem;
+  font-size: var(--label);
   line-height: 1.6;
 }
 
@@ -286,14 +351,6 @@ a { -webkit-tap-highlight-color: transparent; }
 .sky-budget dt { color: var(--ink-dim); }
 .sky-budget dd { margin: 0; color: var(--ink-strong); text-align: right; }
 
-.sky-sheet-note {
-  max-width: 20rem;
-  margin: 0.9rem 0 0;
-  color: var(--ink-dim);
-  font-size: 0.56rem;
-  line-height: 1.6;
-}
-
 .sky-sheet-foot {
   margin-top: 0.7rem;
   color: var(--ink-faint);
@@ -304,7 +361,7 @@ a { -webkit-tap-highlight-color: transparent; }
   grid-template-columns: auto minmax(0, 1fr);
   gap: 0.3rem 1rem;
   margin: 0.85rem 0 0;
-  font-size: 0.58rem;
+  font-size: var(--label);
   line-height: 1.5;
 }
 
@@ -353,7 +410,7 @@ a { -webkit-tap-highlight-color: transparent; }
   width: min(100%, var(--frame));
   min-height: 100svh;
   margin: 0 auto;
-  padding: clamp(1.35rem, 3.4vw, 3rem) clamp(1.25rem, 5.2vw, 5.5rem);
+  padding: clamp(1.35rem, 3.4vw, 3rem) var(--gutter);
   display: grid;
   grid-template-rows: auto 1fr;
 }
@@ -369,13 +426,11 @@ a { -webkit-tap-highlight-color: transparent; }
 .site-name {
   margin: 0;
   color: var(--ink-strong);
-  font-size: 13px;
+  font-size: var(--label-lg);
   letter-spacing: 0.05em;
   line-height: 1.4;
   text-transform: lowercase;
 }
-
-.site-name span { color: var(--ink-dim); }
 
 .site-mark {
   vertical-align: -0.4em;
@@ -385,8 +440,6 @@ a { -webkit-tap-highlight-color: transparent; }
 .site-name a {
   color: inherit;
   text-decoration-color: transparent;
-  text-decoration-thickness: 0.06em;
-  text-underline-offset: 0.23em;
   transition: color 180ms ease, text-decoration-color 180ms ease;
 }
 
@@ -428,13 +481,14 @@ a { -webkit-tap-highlight-color: transparent; }
 .hero-nav {
   display: flex;
   gap: clamp(0.85rem, 1.8vw, 1.55rem);
-  font-size: 13px;
+  font-size: var(--label-lg);
   line-height: 1;
 }
 
 .hero-nav a {
   color: var(--ink);
   text-decoration: none;
+  transition: color 180ms ease;
   padding-block: 0.65rem;
   margin-block: -0.65rem;
 }
@@ -443,23 +497,14 @@ a { -webkit-tap-highlight-color: transparent; }
 
 .hero-copy {
   --hero-copy-top: clamp(5.5rem, 14vh, 9.5rem);
+  position: relative;
   align-self: start;
   width: min(100%, 37rem);
   /* hero-clearance.js sets --hero-copy-lift so the copy clears the ridge. */
   margin-top: max(0px, calc(var(--hero-copy-top) - var(--hero-copy-lift, 0px)));
 }
 
-/* Where the work is now, carried by the sentence that explains it rather than as
-   a third clause bolted onto the name. The masthead held that clause for a while
-   -- first availability, then the employer -- and it was always the longest thing
-   on a line meant to read as one. One accented word in the tagline says the same
-   thing where a reader is already looking. */
-.hero-copy .hero-where {
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.hero-copy h1 {
+.hero-copy :is(h1, h2) {
   /* Wide enough for "from the machine up." to hold one line. At 11ch it wrapped
      again after the <br>, leaving "from the" dangling as a two-word orphan. */
   max-width: 21ch;
@@ -506,7 +551,7 @@ a { -webkit-tap-highlight-color: transparent; }
   --ink-faint: #b8b2a6;
 }
 
-.hero-copy > p {
+.hero-copy p {
   max-width: 31rem;
   margin: clamp(1.25rem, 2.5vh, 1.8rem) 0 0;
   color: var(--ink);
@@ -537,7 +582,7 @@ a { -webkit-tap-highlight-color: transparent; }
 
 /* The headline is set at three times the size, and a one-pixel cut around its
    strokes reads as a fringe rather than a gap. */
-.hero-copy h1[data-knockout] {
+.hero-copy :is(h1, h2)[data-knockout] {
   text-shadow:
     2px 0 var(--knockout), -2px 0 var(--knockout),
     0 2px var(--knockout), 0 -2px var(--knockout),
@@ -557,373 +602,107 @@ a { -webkit-tap-highlight-color: transparent; }
   margin-left: -0.65rem;
   padding: 0.45rem 0.65rem;
   color: var(--ink-strong);
-  font: 12px/1.2 var(--mono);
+  font: var(--label-lg)/1.2 var(--mono);
   letter-spacing: 0.025em;
-  text-decoration-color: color-mix(in srgb, var(--accent) 68%, transparent);
+  text-decoration: underline solid color-mix(in srgb, var(--accent) 68%, transparent) 1px;
 }
 
 .reading-ground {
   position: relative;
   z-index: 2;
   background: var(--page);
-  border-top: 1px solid var(--rule);
 }
+
+/* Paper rising over the foot of the range. It is the page colour masked by a dither,
+   so it is right at every hour. ink-edge.js replaces it with a moving one. */
+.reading-ground::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: var(--seam);
+  pointer-events: none;
+  background: var(--page);
+  -webkit-mask: var(--seam-tile) 50% 100% / 960px 64px repeat-x;
+  mask: var(--seam-tile) 50% 100% / 960px 64px repeat-x;
+  image-rendering: pixelated;
+}
+
+.ink-edge {
+  --edge-top: 0;
+  position: absolute;
+  top: calc(-1 * var(--seam));
+  left: 0;
+  z-index: 0;
+  width: 100%;
+  height: calc(var(--seam) + 36px);
+  /* color is the dots, fill the specks. */
+  color: var(--page);
+  fill: var(--loose);
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
+.reading-ground[data-inked]::before { display: none; }
 
 .reading-inner {
   width: min(100%, var(--frame));
   margin: 0 auto;
-  padding: 0 clamp(1.25rem, 5.2vw, 5.5rem);
+  padding: 0 var(--gutter);
 }
-
-.content-section {
-  display: grid;
-  grid-template-columns: minmax(6.5rem, 0.2fr) minmax(0, 1fr);
-  gap: clamp(2.5rem, 7.5vw, 8rem);
-  padding: clamp(5.5rem, 10vw, 9.5rem) 0;
-  border-bottom: 1px solid var(--rule);
-}
-
-.section-label {
-  display: flex;
-  /* Rides down the section it names. The grid area spans the whole row, so it
-     releases naturally at the section's end. */
-  position: sticky;
-  top: clamp(1.2rem, 4vh, 2.4rem);
-  z-index: 1;
-  margin: 0;
-  font-weight: 400;
-  gap: 0.75rem;
-  align-self: start;
-  padding-top: 0.25rem;
-  color: var(--ink-faint);
-  font-size: 11px;
-  letter-spacing: 0.07em;
-  line-height: 1.3;
-  text-transform: uppercase;
-}
-
-.section-label span:first-child { color: var(--accent); }
-
-.section-body {
-  min-width: 0;
-  max-width: 57rem;
-}
-
-.section-lede {
-  max-width: 34rem;
-  margin: 0 0 clamp(3.4rem, 6vw, 5.8rem);
-  color: var(--ink-strong);
-  font: 400 clamp(1.45rem, 2.25vw, 2rem) / 1.18 var(--serif);
-  letter-spacing: -0.028em;
-  text-wrap: balance;
-}
-
-/* Who and when stays put while the ten areas of work scroll past it, so the
-   reader never loses the entry the list belongs to. Only the heading row: the
-   framing paragraph is read once and would otherwise hold a quarter of the
-   viewport for the rest of the section. */
-.entry-sticky {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  padding-bottom: 0.75rem;
-  background: var(--page);
-}
-
-.entry-heading {
-  display: flex;
-  justify-content: space-between;
-  gap: 2rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--rule);
-}
-
-.entry-heading h3,
-.project-row h3 {
-  margin: 0;
-  color: var(--ink-strong);
-  font: 400 clamp(1.55rem, 2.15vw, 1.9rem)/1.08 var(--serif);
-  letter-spacing: -0.02em;
-}
-
-/* Entry and project titles stay in the serif voice; the link reads as a quiet
-   affordance rather than borrowing the loud accent colour used for inline prose links. */
-.entry-heading h3 a,
-.project-row h3 a {
-  color: inherit;
-  text-decoration-color: color-mix(in srgb, var(--ink-faint) 70%, transparent);
-  text-decoration-thickness: 0.045em;
-  text-underline-offset: 0.16em;
-}
-
-.entry-heading h3 a:hover,
-.project-row h3 a:hover {
-  color: var(--accent);
-  text-decoration-color: var(--accent);
-}
-
-.entry-role,
-.entry-date {
-  margin: 0.28rem 0 0;
-  color: var(--ink-faint);
-  font-size: 11px;
-  line-height: 1.55;
-}
-
-.entry-date { text-align: right; }
-
-.prose {
-  max-width: 36rem;
-  margin-top: 2.25rem;
-}
-
-.prose p {
-  margin: 0;
-  color: var(--ink);
-  font-size: 1rem;
-  line-height: 1.72;
-}
-
-.prose p + p { margin-top: 1.35rem; }
-
-/* An entry whose whole body is one paragraph. The gap under the heading is sized
-   for the measurements rule that normally sits in it, and with nothing there it
-   reads as a hole rather than as spacing. */
-.entry-sticky + .prose { margin-top: 0.5rem; }
-
-/* And such an entry ends on a line of prose, so the next entry's rule needs to be
-   held off it. The entries that carry notes and a stack end on their own rule and
-   never needed this. */
-.experience-entry + .experience-entry { margin-top: clamp(2.75rem, 5vw, 4rem); }
-
-.work-notes {
-  margin: 2.5rem 0 0;
-}
-
-.work-notes > div {
-  display: grid;
-  grid-template-columns: minmax(8rem, 0.33fr) minmax(0, 1fr);
-  gap: 1.8rem;
-  padding: 1.25rem 0 1.4rem;
-  border-top: 1px solid var(--rule);
-}
-
-.work-notes dt,
-.work-notes dd { margin: 0; }
-
-.work-notes dt {
-  color: var(--ink-faint);
-  font-size: 11px;
-  letter-spacing: 0.02em;
-  line-height: 1.5;
-}
-
-.work-notes dd {
-  max-width: 33rem;
-  color: var(--ink);
-  font-size: 0.97rem;
-  line-height: 1.7;
-}
-
-/* Scannable stack list. Everything here is already named in the notes above, but
-   a recruiter skimming for a keyword should not have to read prose to find it. */
-.stack {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem 0.85rem;
-  max-width: 46rem;
-  margin: clamp(2.6rem, 5vw, 4rem) 0 0;
-  padding-top: 1rem;
-  border-top: 1px solid var(--rule);
-  color: var(--ink-dim);
-  font-family: var(--mono);
-  font-size: 11px;
-  line-height: 1.6;
-}
-
-/* A dot between items, never after the last one on a line. Each item carries its
-   separator in front, inside the gap, and the list clips its own left edge, so
-   whichever item starts a line has its dot cut off and none is left dangling at
-   the end of the line above. */
-.stack,
-.tags {
-  column-gap: var(--separation);
-  overflow: hidden;
-}
-
-/* The same spacing the trailing dots used to make: gap, dot, gap. */
-.stack { --separation: calc(1.7rem + 1ch); }
-
-/* These were typed as "swift · appkit", so a space, the dot and a space. */
-.tags {
-  --separation: 3ch;
-  display: flex;
-  flex-wrap: wrap;
-}
-
-.stack span,
-.tags span {
-  position: relative;
-}
-
-.stack span::before,
-.tags span::before {
-  content: "·";
-  content: "·" / "";
-  position: absolute;
-  left: calc(-1 * var(--separation));
-  width: var(--separation);
-  color: var(--rule);
-  text-align: center;
-}
-
-.tags span::before {
-  color: inherit;
-}
-
-.footer-note {
-  margin-top: 0.35rem !important;
-}
-
-.measurements {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 1rem;
-  margin: 1rem 0 0;
-  padding-block: 1.25rem;
-  border-block: 1px solid var(--rule);
-  color: var(--ink-dim);
-  line-height: 1.5;
-}
-
-.measurements-label { grid-column: 1 / -1; }
-
-.measurements strong {
-  display: block;
-  margin-bottom: 0.3rem;
-  font: 400 clamp(1.7rem, 2.6vw, 2.3rem)/1 var(--serif);
-  letter-spacing: -0.03em;
-  color: var(--ink-strong);
-}
-
-.more-work {
-  border-block: 1px solid var(--rule);
-}
-
-.more-work summary {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  padding: 1rem 0;
-  font: 12px/1.5 var(--mono);
-  color: var(--ink);
-  cursor: pointer;
-  list-style: none;
-}
-
-.more-work summary::-webkit-details-marker { display: none; }
-.more-work summary:hover { color: var(--accent); }
-.more-work summary::before { content: "+"; color: var(--accent); font-size: 1rem; }
-.more-work[open] summary::before { content: "−"; }
-.more-work .work-notes { margin: 0; }
-
-.project-list {
-  margin-top: 0;
-}
-
-.project-row {
-  display: grid;
-  grid-template-columns: minmax(9.5rem, 0.4fr) minmax(0, 1fr);
-  gap: 1.25rem clamp(1.8rem, 4vw, 4.5rem);
-  padding: 1.55rem 0 1.8rem;
-  border-top: 1px solid var(--rule);
-}
-
-.project-row header p {
-  margin: 0.45rem 0 0;
-  color: var(--ink-faint);
-  font-size: 11px;
-  line-height: 1.5;
-}
-
-.project-row > p {
-  max-width: 32rem;
-  margin: 0;
-  color: var(--ink);
-  font-size: 0.97rem;
-  line-height: 1.7;
-}
-
-.project-note {
-  margin: 2.3rem 0 0;
-  color: var(--ink-faint);
-  font-size: 11px;
-}
-
-.project-note a { color: var(--ink-dim); }
 
 .site-footer {
-  display: flex;
-  justify-content: space-between;
-  gap: 2rem;
-  padding: clamp(3.8rem, 7vw, 6rem) 0 3.25rem;
-  color: var(--ink-faint);
-  font-size: 11px;
-  line-height: 1.6;
-}
-
-.interior-footer {
+  display: grid;
+  grid-template-columns: var(--margin-col);
+  gap: 2rem var(--margin-gap);
+  align-items: first baseline;
   margin-top: clamp(4rem, 8vw, 7rem);
-  padding-top: clamp(2.2rem, 4vw, 3rem);
+  padding: clamp(2.2rem, 4vw, 3rem) 0 3.25rem;
   border-top: 1px solid var(--rule);
+  color: var(--ink-faint);
+  font-size: var(--label);
+  line-height: 1.75;
 }
 
 .site-footer p { margin: 0; }
 
-.footer-name {
+.contact-address {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 1.1rem;
   color: var(--ink-strong);
-}
-
-.footer-status {
-  margin-top: 0.55rem !important;
-  color: var(--accent);
+  font: 400 clamp(1.4rem, 2.2vw, 1.8rem) / 1.2 var(--serif);
+  letter-spacing: -0.025em;
 }
 
 .footer-links {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.8rem 1.2rem;
+  gap: 0.35rem 1.4rem;
 }
 
-.footer-links a { color: var(--ink-dim); }
-
-@media (prefers-reduced-motion: no-preference) {
-  .site-name,
-  .hero-nav,
-  .hero-copy,
-  .hero-action {
-    animation: settle 350ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
-  .hero-nav { animation-delay: 90ms; }
-  .hero-copy { animation-delay: 150ms; }
-  .hero-action { animation-delay: 260ms; }
+.footer-links a {
+  padding-block: 0.3rem;
+  color: var(--ink-dim);
+  text-decoration: none;
 }
+
+.footer-links a:hover { color: var(--accent); }
+
+.print-link {
+  text-decoration-color: color-mix(in srgb, var(--ink-faint) 55%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+.print-link:hover,
+.print-link:focus-visible { color: var(--accent); }
 
 /* Paired with the inline hold script: the hero stays down until hero-clearance.js
    has finished placing it, so the ridge correction is never visible as a jump. */
-:root[data-hero-hold] .hero-copy {
+:root[data-hero-hold] :is(.hero-copy, .hero-tools) {
   opacity: 0;
-}
-
-/* Paused rather than cancelled: `settle` is filled `both`, so pausing holds it
-   on its first frame and releasing plays the entrance once. Cancelling it left
-   the copy fully drawn during the hold and then snapped it back to opacity 0 to
-   animate in, which read as the hero appearing twice. */
-:root[data-hero-hold] .hero-copy,
-:root[data-hero-hold] .hero-action {
-  animation-play-state: paused;
 }
 
 /* Only while the sky is actually changing phase, so ordinary hover colours are
@@ -936,42 +715,20 @@ a { -webkit-tap-highlight-color: transparent; }
   }
 }
 
-@keyframes settle {
-  from {
-    opacity: 0;
-    transform: translateY(0.55rem);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 @media (min-width: 1100px) and (min-aspect-ratio: 16/10) {
   .hero-copy {
     --hero-copy-top: clamp(4.6rem, 11vh, 7.5rem);
     width: min(100%, 35rem);
   }
 
-  .hero-copy h1 {
+  .hero-copy :is(h1, h2) {
     font-size: clamp(2.7rem, 3.55vw, 3.55rem);
   }
 }
 
-@media (max-width: 860px) {
-  .section-label,
-  .entry-sticky {
-    position: static;
-    padding-top: 0;
-  }
-
-  .site-role { display: none; }
-  .measurements { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
 @media (max-width: 760px) {
   .hero-frame {
-    padding: 1.25rem 1.15rem 1.4rem;
+    padding: 1.25rem var(--gutter) 1.4rem;
   }
 
   .topbar { gap: 0.5rem; }
@@ -980,89 +737,19 @@ a { -webkit-tap-highlight-color: transparent; }
   .hero-nav {
     flex-wrap: wrap;
     gap: 0.2rem clamp(0.6rem, 4vw, 1.3rem);
-    font-size: 12px;
+    font-size: var(--label-lg);
   }
   .hero-nav a { margin-block: 0; }
 
-  .hero-copy {
-    width: min(100%, 22rem);
-    margin-top: clamp(4.5rem, 13vh, 7rem);
-  }
-
-  .hero-copy h1 {
-    max-width: 12ch;
-    font-size: clamp(2.45rem, 11vw, 3.25rem);
-    line-height: 0.98;
-  }
-
-  .hero-copy > p {
-    max-width: 21rem;
-    margin-top: 1.15rem;
-    font-size: 0.92rem;
-    line-height: 1.62;
-  }
-
-  .reading-inner { padding: 0 1.15rem; }
-
-  .content-section {
-    display: block;
-    padding: 5.2rem 0 5.8rem;
-  }
-
-  .section-label {
-    margin-bottom: 2.4rem;
-  }
-
-  .section-lede {
-    max-width: 27rem;
-    margin-bottom: 3.5rem;
-    font-size: clamp(1.4rem, 7vw, 1.8rem);
-  }
-
-  .entry-heading {
-    align-items: flex-start;
-  }
-
-  .prose {
-    margin-top: 2rem;
-  }
-
-  .prose p {
-    font-size: 0.92rem;
-    line-height: 1.75;
-  }
-
-  .work-notes > div,
-  .project-row {
-    grid-template-columns: 1fr;
-    gap: 0.7rem;
-  }
-
-  .work-notes > div {
-    padding: 1.15rem 0 1.35rem;
-  }
-
-  .work-notes dd,
-  .project-row > p {
-    font-size: 0.88rem;
-  }
-
-  .measurements { row-gap: 1.25rem; }
-  .stack { --separation: calc(1rem + 1ch); }
-
-  .project-row {
-    padding: 1.35rem 0 1.55rem;
-  }
-
   .site-footer {
-    display: block;
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 2.25rem;
     padding-bottom: 2.25rem;
   }
 
-  .footer-links {
-    justify-content: flex-start;
-    margin-top: 1.5rem;
-  }
+  .footer-links { gap: 0.2rem 1.3rem; }
+  .footer-links a { padding-block: 0.75rem; }
 }
 
 @media (max-width: 360px) {
@@ -1083,8 +770,8 @@ a { -webkit-tap-highlight-color: transparent; }
 
 /* Editorial pass: a compact landscape followed by a readable field notebook. */
 /* Short screens need enough sky for wrapped copy without a backing over the ridge. */
-.portfolio-hero,
 .portfolio-hero .hero-frame { min-height: max(100svh, 42rem); }
+.portfolio-hero { padding-bottom: var(--seam); }
 /* A small amount of writing, which is what this corner was always described as
    and had quietly stopped being. The range stands where this block used to
    sprawl, and every line of copy above the ridge is a line the mountain does
@@ -1099,36 +786,22 @@ a { -webkit-tap-highlight-color: transparent; }
   width: min(100%, 35rem);
 }
 
-.portfolio-hero .hero-copy h1 {
+.portfolio-hero .hero-copy :is(h1, h2) {
   font-size: clamp(2.8rem, min(4.15vw, 6.3vh), 3.85rem);
   line-height: 1.01;
   letter-spacing: -0.04em;
 }
 
-.portfolio-hero .hero-copy > p {
+.portfolio-hero .hero-copy p {
   max-width: 29rem;
   margin-top: clamp(0.85rem, 1.9vh, 1.25rem);
   font-size: clamp(0.94rem, 1.12vw, 1.05rem);
   line-height: 1.55;
 }
 
-.portfolio-hero .hero-action {
-  margin-top: 0.7rem;
-  font-size: 13px;
-  text-underline-offset: 0.35em;
-}
-
-.hero-action span {
-  display: inline-block;
-  color: var(--accent);
-  margin-left: 0.6rem;
-}
-
-.portfolio-hero .hero-action:hover { color: var(--accent); }
-
 @media (max-width: 760px) {
-  .portfolio-hero .hero-copy h1 { font-size: clamp(1.95rem, 10vw, 2.8rem); }
-  .portfolio-hero .hero-copy > p { max-width: 25rem; }
+  .portfolio-hero .hero-copy :is(h1, h2) { font-size: clamp(1.8rem, 9.2vw, 2.8rem); }
+  .portfolio-hero .hero-copy p { max-width: 25rem; }
 }
 
 @media (max-width: 520px) {
@@ -1140,70 +813,61 @@ a { -webkit-tap-highlight-color: transparent; }
 }
 
 .hero-nav a[aria-current="page"] { color: var(--ink-strong); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 5px; }
-.section-label, .entry-role, .entry-date, .work-notes dt,
-.project-row header p, .measurements, .project-note, .site-footer { font-size: 12px; }
-.work-notes dt { color: var(--ink-dim); }
-.content-section { padding-block: clamp(4rem, 7vw, 6.5rem); }
-.section-lede { margin-bottom: clamp(2rem, 4vw, 3.5rem); }
-
-.stack { margin-top: 2rem; border-top: 0; padding-top: 0; }
-.reading-inner > .site-footer { margin-top: 0; border-top: 0; padding-top: 3rem; }
-.contact-address { display: block; width: fit-content; margin-bottom: 1.25rem; color: var(--ink-strong); font: 400 clamp(1.4rem, 2.5vw, 2rem)/1.2 var(--serif); letter-spacing: -0.025em; }
-.footer-links { align-content: start; }
-.footer-links a { padding-block: 0.3rem; }
 @media (max-width: 760px) {
   .hero-copy { margin-top: max(1.5rem, calc(3rem - var(--hero-copy-lift, 0px))); width: min(100%, 25rem); }
-  .hero-copy h1 { max-width: 21ch; font-size: clamp(1.9rem, 8.3vw, 2.55rem); line-height: 1.05; }
-  .hero-copy > p { font-size: 15px; max-width: 23rem; }
-  .content-section { padding-block: 3.5rem; }
-  .section-label { margin-bottom: 1.6rem; }
-  .work-notes dd, .project-row > p, .prose p { font-size: 15px; }
-  .measurements { font-size: 11px; }
-  .footer-links { gap: 0.2rem 1.1rem; }
-  .footer-links a { padding-block: 0.6rem; }
+  .hero-copy :is(h1, h2) { max-width: 21ch; font-size: clamp(1.9rem, 8.3vw, 2.55rem); line-height: 1.05; }
+  .hero-copy p { font-size: 15px; max-width: 23rem; }
 }
-.project-preview { grid-column: 1 / -1; width: min(100%, 43rem); margin: 0 auto; }
-.project-preview img { display: block; width: 100%; height: auto; }
-.project-preview a { display: block; }
-.project-preview figcaption { text-align: center; margin-top: 0.8rem; font: 11px/1.6 var(--mono); color: var(--ink-faint); }
-
-@media (max-width: 760px) {
-  .entry-heading { gap: 0.75rem; }
-  .entry-date { flex-shrink: 0; font-size: 11px; }
-  .entry-role { font-size: 11px; }
-}
-
-@media (max-width: 350px) {
-  .entry-heading { display: block; }
-  .entry-date { text-align: left; }
-}
-
-.watch-sky {
+.hero-tools {
   position: absolute;
-  right: max(1.25rem, env(safe-area-inset-right));
-  bottom: max(1rem, env(safe-area-inset-bottom));
+  right: max(0.75rem, env(safe-area-inset-right));
+  bottom: calc(var(--seam) + max(1rem, env(safe-area-inset-bottom)));
   z-index: 3;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 1.25rem;
+}
+
+.hero-tools button {
+  display: flex;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.625rem;
   min-height: 44px;
   padding: 0 0.5rem;
   border: 0;
   background: none;
-  color: #e6e8eb;
-  font: 12px/1.2 var(--mono);
-  text-shadow: 0 1px 3px #0b1017;
+  color: #f3f0e8;
+  font: var(--label)/1.2 var(--mono);
+  text-shadow: 1px 0 #1c1815, -1px 0 #1c1815, 0 1px #1c1815, 0 -1px #1c1815, 0 0 4px #1c1815;
   cursor: pointer;
 }
 
-.watch-sky:hover { color:#fff; }
+.hero-tools button[hidden] { display: none; }
+.hero-tools button:hover { color: #fff; }
+.hero-tools svg { filter: drop-shadow(0 0 2px #1c1815) drop-shadow(0 0 4px #1c1815); }
+
+/* The mountains speak from where the headline was. */
+.peaks {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+
+.hero-copy > :not(.peaks) { transition: opacity 350ms ease; }
+:root[data-peaks] .hero-copy > :not(.peaks) { opacity: 0; }
+.peaks section { animation: peak-in 700ms 250ms ease both; }
+
+@keyframes peak-in { from { opacity: 0; } }
+
 .sky-return { position:fixed; right:max(1rem, env(safe-area-inset-right)); top:max(1rem, env(safe-area-inset-top)); z-index:50; width:44px; height:44px; padding:0; border:0; color:var(--ink); background:none; font:26px/1 var(--sans); cursor:pointer; opacity:0.65; }
 .sky-return:hover, .sky-return:focus-visible { opacity:1; }
-:root[data-sky-focus] .watch-sky { opacity:0; pointer-events:none; }
+:root[data-sky-focus] .hero-tools { opacity:0; pointer-events:none; }
 :root[data-sky-focus], :root[data-sky-focus] body { overflow:hidden; }
 :root[data-sky-focus] .hero .topbar, :root[data-sky-focus] .hero-copy { opacity:0 !important; pointer-events:none; }
 :root[data-sky-focus] .sky-readout, :root[data-sky-focus] .sky-toast, :root[data-sky-focus] .sky-sheet { visibility:hidden; }
 :root[data-sky-focus] .hero { user-select:none; touch-action:manipulation; }
 @media (prefers-reduced-motion:no-preference) {
-  .hero .topbar,.hero-copy { transition:opacity 350ms ease; }
+  .hero .topbar,.hero-copy,.hero-tools { transition:opacity 350ms ease; }
 }

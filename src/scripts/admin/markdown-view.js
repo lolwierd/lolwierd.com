@@ -104,7 +104,7 @@ const themeSpec = {
     borderRight: "1px solid var(--rule)",
     background: "var(--page-deep)",
     fontFamily: "var(--mono)",
-    fontSize: "0.82rem",
+    fontSize: "var(--prose-pre)",
     color: "var(--ink-dim)"
   },
   // The fences stay -- they are the only place a block's language is written,
@@ -144,7 +144,7 @@ const themeSpec = {
   // set in one and the header rule is drawn under the delimiter row.
   ".cm-line.cm-table": {
     fontFamily: "var(--mono)",
-    fontSize: "0.82rem",
+    fontSize: "var(--prose-pre)",
     color: "var(--ink-dim)"
   },
 
@@ -186,7 +186,7 @@ const themeSpec = {
     border: "1px solid var(--rule)",
     background: "var(--page-deep)",
     fontFamily: "var(--mono)",
-    fontSize: "var(--prose-code)",
+    fontSize: "var(--prose-pre)",
     color: "var(--ink)"
   }
 };

@@ -1,68 +1,41 @@
-import { isNight, onSkyPhase, listenMedia, motionMedia } from "./sky-shared.js";
+// Asks night-sky-v2 for a comet every minute or so, so that an ordinary visit sees one.
 
-(function () {
-  "use strict";
+import { isNight, onSkyPhase, motionMedia, randomBetween } from "./sky-shared.js";
 
+var timer = 0;
 
+function arm(delay) {
+  window.clearTimeout(timer);
+  timer = window.setTimeout(run, delay);
+}
 
-  var timer = 0;
-
-  function randomBetween(min, max) {
-    return min + Math.random() * (max - min);
+function run() {
+  // Only a page that was opened in the background gets here hidden.
+  if (document.hidden) {
+    arm(randomBetween(10000, 20000));
+    return;
   }
 
-  function clear() {
-    if (!timer) return;
-    window.clearTimeout(timer);
-    timer = 0;
+  if (window.__nightSkyTune.state().active) {
+    arm(randomBetween(7000, 14000));
+    return;
   }
 
-  function arm(delay) {
-    clear();
-    timer = window.setTimeout(run, delay);
-  }
+  window.__nightSkyTune.cometNow();
+  arm(randomBetween(30000, 75000));
+}
 
-  function run() {
-    timer = 0;
+function restart() {
+  window.clearTimeout(timer);
+  if (!motionMedia.matches && isNight()) arm(randomBetween(5000, 12000));
+}
 
-    if (motionMedia.matches || document.hidden || !isNight()) {
-      arm(randomBetween(10000, 20000));
-      return;
-    }
+onSkyPhase(restart);
+motionMedia.addEventListener("change", restart);
 
-    var controller = window.__nightSkyTune;
-    if (!controller || !controller.state || !controller.cometNow) {
-      arm(1500);
-      return;
-    }
+document.addEventListener("visibilitychange", function () {
+  if (document.hidden) window.clearTimeout(timer);
+  else restart();
+});
 
-    var snapshot = controller.state();
-    if (snapshot && snapshot.active) {
-      arm(randomBetween(7000, 14000));
-      return;
-    }
-
-    controller.cometNow();
-
-    // Random-periodic, but actually visible during a normal portfolio visit.
-    arm(randomBetween(30000, 75000));
-  }
-
-  function resetForTheme() {
-    clear();
-    if (!motionMedia.matches && isNight()) {
-      arm(randomBetween(5000, 12000));
-    }
-  }
-
-  onSkyPhase(resetForTheme);
-
-  listenMedia(motionMedia, resetForTheme);
-
-  document.addEventListener("visibilitychange", function () {
-    if (document.hidden) clear();
-    else resetForTheme();
-  });
-
-  resetForTheme();
-})();
+restart();

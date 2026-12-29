@@ -98,9 +98,8 @@ bodies continue behind the writing. This is an illustration driven by a real clo
 not a sky chart. These choices supersede exact screen-position constraints above.
 
 Three work examples lead; the remaining seven are preserved in native details.
-The handover figures precede the examples. CBManager has a real screenshot from
-its repository, and contact ends with a readable email address. Mobile labels
-use whole-pixel font sizes and roomier tap targets.
+CBManager has a real screenshot from its repository, and contact ends with a
+readable email address.
 
 ## September lighting revision
 
@@ -304,3 +303,108 @@ worked out once per two-pixel cell, because it is smooth at that scale, and only
 the threshold runs per dot, into a pixel buffer that is wiped and uploaded only
 where the deck was or now is. Most builds have no deck on the range at all, and
 those skip the land plate entirely.
+
+## The range by day is in colour
+
+This replaces what is said above about the output being one ink. Night is still the
+three-tone plate it was. By day the range is printed in the photograph's own colours,
+reduced to nineteen inks and error-diffused at one device pixel. The far peaks are the
+exception.
+
+One ink could not say how far away anything was. Slate made the foreground a flat
+cold slab under a peach sky, and warm charcoal, tried next, gave it shape and made it
+look like a photocopy. Distance is what colour is for.
+
+Two ridges are traced from the photograph into `annapurna-skyline.json`, beside the
+skyline, and they cut the land into three: the slope you are standing on, the
+mountain across the valley, and what is behind it. The colour is in the distance: the
+near ground is close to plain ink, and the peaks have warm light on the snow and blue
+in the shade. It was the other way round first, pale peaks behind an orange slope,
+which is what haze does in life and put the eye on the gravel. Dark ground in front
+still reads as near, so the depth survives the swap. Haze gathers at the foot of
+whatever is behind a ridge, which is what makes the ridge stand in front.
+
+The far peaks have five inks of their own, cream to slate, laid down in the ordered
+dots the sky is made of. In the fine print of the near ground they came out as flat
+patches with hard edges, which looked cut out and stuck on. Coarser dots further away is
+the wrong way round for a lens and right for a print: they belong to the air.
+`terrain-colour.js` holds all of it.
+
+The skyline trace sat a few pixels up in the photograph's own blue sky, which one ink
+hid and colour drew as an outline. It has been re-cut down to the rock.
+
+Low sun is an overlay for the rock and a multiply for the snow, because overlay
+cannot touch white. After sunset the land goes blue and dark ahead of the sky, so the
+night plate has less far to jump.
+
+A visit used to build the whole mountain twice and a change of hour three times,
+always to the same result. It builds once now, which more than pays for the colour.
+
+The moon by day is pale. It was an olive-grey, which read as a rock.
+
+## Which mountain it is
+
+"which mountain is this?" puts the range in shade, lights one mountain, and gives its
+name the headline's place. No labels, leader lines or tooltips: those were mocked up
+and turned the scene into a diagram. The light is the pointer. Every
+summit in the picture has a stop, and clicking anywhere on the land goes to the mountain
+under the pointer. The copy and each mountain's place in the photograph are in
+`index.astro`.
+
+The photograph is tagged Annapurna I and Annapurna I is not in it. The skyline trace was
+matched against SRTM elevation data from 6,806 viewpoints around the circuit. One fits:
+28.7834 N, 83.9667 E, at Thorong High Camp, a 32 mm lens facing 88 degrees, with a
+median error of 4 pixels in 3,000. The next best place is three times worse. Names and
+heights are from the Survey Department of Nepal's 1:50,000 sheets 2884 01 and 2883 04
+(2001), at the coordinates that gives. Those sheets print a height and no name for the
+summits that go by a number here, and none turned up in the Himalayan Database, the
+government's list of peaks, GeoNames or Wikidata. 5,670 m is not on them and is read off the
+elevation data. Purbung's climbing history is from the American Alpine Journal, 2022 and
+2024, and Jinjang's from the Himalayan Database.
+
+## Below the fold
+
+Plain. Names and dates in the margin, sentences beside them, a hairline between
+entries. `--margin-col` is shared by work, projects, posts, the writing index, the
+colophon and the footer, and the two columns meet on their first baseline.
+
+The hero is where the site spends its effort. An earlier pass tried to carry that
+effort down the page and it came out as decoration: the Excloud figures as four big
+numbers over a dot chart, the screenshot on a dithered gradient, paragraphs set as
+display type, an oversized email, dotted rules. It read as generated, because all
+of it was there to look designed. Before adding something under the hero, say what
+the reader would lose without it.
+
+## The edge
+
+The range runs 64px past the first viewport and breaks up into paper. The reading
+pages open on the last of that ink. It changes shape slowly, with a few specks
+always coming away, and it is the only thing outside the hero that moves.
+
+- The 64px come out of photograph sky-v3 already drew below the canvas, so nothing
+  above the fold shifts. `frame` is the first viewport and `height` is the canvas.
+  Keep the seam under a tenth of the shortest hero.
+- Its dots are one device pixel, like the terrain's. Any larger and paper on dark
+  rock is the LED strip again.
+- `ink-edge.js` moves it and `node tools/print-tiles.mjs` prints the still version. They
+  hold the same equation, so change them together.
+- It keeps moving through a scroll. It has no gusts: one was tried, and it was a
+  wave across the page just as somebody first scrolled down.
+- Reduced motion, or no graphics card, leaves the still version.
+
+The shared loop now stops when nothing on screen needs it. The sky used to paint all
+five layers behind the whole page.
+
+## Type
+
+Iowan Old Style only exists on Apple devices. Petrona is the fallback, scaled to its
+x-height, and a Mac never downloads it. Check the site somewhere else before
+believing the type. Posts are set in the serif.
+
+Departure Mono is drawn on an 11-unit grid, so it is exact at 11px and 22px and
+smears between them on an ordinary display. Labels are 11 and section titles are
+22. The masthead is 13 on dense displays only. Code is 13, because 11 is too small to
+read a listing at.
+
+Code colours are Vitesse with the lightness limited, since on this paper its
+comments were 1.8:1. They live in writing.css and again in admin.css.

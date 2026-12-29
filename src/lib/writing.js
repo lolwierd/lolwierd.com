@@ -28,13 +28,6 @@ export function isoDate(date) {
   return date.toISOString().slice(0, 10);
 }
 
-// Counted from the markdown source, so it is an estimate of the prose and not
-// of the rendered page. 220 words a minute, floored at one.
-export function readingTime(body = "") {
-  const words = body.trim().split(/\s+/).filter(Boolean).length;
-  return Math.max(1, Math.round(words / 220));
-}
-
 export function postUrl(post) {
   return `/writing/${post.id}/`;
 }

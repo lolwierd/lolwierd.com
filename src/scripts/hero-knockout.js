@@ -1,30 +1,18 @@
+// The night ink and the moon are the same bone, and the charcoal is lost on the sun.
+// Where a disc crosses part of the copy, that part gets data-knockout, and the stylesheet
+// cuts a hairline of ground around its letters.
+
 import { onFrame, motionMedia } from "./sky-shared.js";
 
 (function () {
-  "use strict";
-
-  // The sky runs behind the hero copy at full density, and that is right for the
-  // weather: clouds and corona are sparse dither and the words read through them.
-  // It is not right for the two solid things up there. The moon is a bone disc and
-  // the night ink is bone, so when it rises through the paragraph the words under
-  // it are not dim, they are gone. The rust sun does the same to charcoal by day.
-  //
-  // Moving the body would turn the sky into a chart that lies, and clearing the sky
-  // around the copy was tried and looked pasted on. Print already has the answer:
-  // where type crosses a solid, the type is knocked out of it with a hairline of
-  // paper. Only the parts of the copy a disc actually touches get it, and on open
-  // sky the hairline is the colour of the sky, so it shows only where it works.
-
   var canvas = document.getElementById("sky");
-  var copy = document.querySelector(".hero-copy");
-  if (!canvas || !copy) return;
-
-  var parts = copy.querySelectorAll("h1, p, .hero-action");
+  var parts = document.querySelectorAll(".hero-copy :is(h1, h2, p, .hero-action)");
   var range = document.createRange();
-  // The sun's corona and the moon's rim pixels reach a little past the disc.
+  // The corona and the moon's rim reach a little past the disc.
   var REACH = 6;
   var INTERVAL = 250;
   var last = -Infinity;
+  var timer = 0;
 
   function touches(body, origin, rect) {
     if (!body) return false;
@@ -39,14 +27,12 @@ import { onFrame, motionMedia } from "./sky-shared.js";
   function check() {
     var bodies = window.__skyBodies;
     if (!bodies) return;
-    // Measured now rather than taken from the last publish: the stage can carry a
-    // parallax transform, and the copy and the canvas scroll together anyway.
+    // Measured now: the stage may have moved since the bodies were published.
     var origin = canvas.getBoundingClientRect();
     for (var i = 0; i < parts.length; i++) {
       var part = parts[i];
       range.selectNodeContents(part);
-      // One rect per line fragment, so a disc beside a short last line does not
-      // count as touching it.
+      // A rect for each line, so a disc beside a short last line is not a hit.
       var lines = range.getClientRects();
       var hit = false;
       for (var j = 0; j < lines.length && !hit; j++) {
@@ -62,12 +48,11 @@ import { onFrame, motionMedia } from "./sky-shared.js";
     check();
   });
 
-  // The frame loop never starts under reduced motion, and the sky still lays
-  // itself out, steps its clock and moves the bodies on its half-minute timer.
-  // twilight-sky repaints 180ms after a layout, so look once it has.
+  // The loop does not run under reduced motion, but the bodies still move. twilight-sky
+  // repaints 180ms after a layout.
   function checkSoon() {
-    window.clearTimeout(checkSoon.timer);
-    checkSoon.timer = window.setTimeout(check, 260);
+    window.clearTimeout(timer);
+    timer = window.setTimeout(check, 260);
   }
   window.addEventListener("skylayout", checkSoon);
   window.addEventListener("skyclockstep", checkSoon);

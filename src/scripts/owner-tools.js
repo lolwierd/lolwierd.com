@@ -84,7 +84,6 @@ function addDrafts(posts) {
     const slug = document.createElement("p");
     slug.className = "entry-slug";
     slug.textContent = post.date;
-    if (post.tags && post.tags.length) slug.append(` · ${post.tags.join(" · ")}`);
     const draftMark = document.createElement("span");
     draftMark.className = "draft";
     draftMark.textContent = " · draft";
