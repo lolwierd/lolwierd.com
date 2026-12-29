@@ -257,7 +257,7 @@ import {
       solid: solid,
       marginal: marginal,
       amp: amp,
-      disc: { x: sunX, y: sunY, radius: radius },
+      disc: { x: sunX, y: sunY, r: radius },
       core: core,
       accent: cssColor("--accent", "#9d4429")
     };
@@ -299,7 +299,7 @@ import {
       top: rect.top,
       left: rect.left,
       sun: sunScene
-        ? { x: sunScene.disc.x / scale, y: sunScene.disc.y / scale, r: sunScene.disc.radius / scale }
+        ? { x: sunScene.disc.x / scale, y: sunScene.disc.y / scale, r: sunScene.disc.r / scale }
         : null,
       moon: moonScene
         ? { x: moonScene.centre.x / scale, y: moonScene.centre.y / scale, r: moonScene.centre.r / scale }

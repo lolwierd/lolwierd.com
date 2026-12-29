@@ -6,6 +6,7 @@ import {
   smoothstep,
   randomBetween,
   hash,
+  starCount,
   starSeats,
   baseState,
   addLayer,
@@ -22,8 +23,6 @@ import {
   var state = null;
   var stars = [];
   var last = 0;
-  var tries = 0;
-  var resizeTimer = 0;
 
   var comet = {
     active: false,
@@ -45,7 +44,7 @@ import {
   // The same stars as sky-v3, so a comet leaves from one that is already there.
   function seedStars() {
     if (!state.dark) return [];
-    var count = state.cssWidth < state.cssHeight ? 108 : 168;
+    var count = starCount(state);
     return starSeats(state, count + 24).slice(0, count);
   }
 
@@ -405,16 +404,13 @@ import {
 
   function build() {
     var next = baseState();
-    if (!next) {
-      if (tries++ < 80) window.setTimeout(build, 80);
-      return;
-    }
+    if (!next) return;
 
     if (!canvas) {
-      canvas = addLayer("night-sky-tune", 0);
+      // Above twilight-sky, whichever is added first: it paints out the stars there.
+      canvas = addLayer("night-sky-tune", 1);
       ctx = canvas.getContext("2d");
     }
-    tries = 0;
     state = next;
     canvas.width = state.width;
     canvas.height = state.height;
@@ -427,12 +423,9 @@ import {
 
   onFrame(tick);
   window.addEventListener("skyphasechange", build);
+  // The first one is the photograph arriving, however long that takes.
+  window.addEventListener("skylayout", build);
   motionMedia.addEventListener("change", build);
-
-  window.addEventListener("resize", function () {
-    window.clearTimeout(resizeTimer);
-    resizeTimer = window.setTimeout(build, 220);
-  }, { passive: true });
 
   window.__nightSkyTune = {
     cometNow: function () {

@@ -234,10 +234,11 @@ function pump(now) {
     budget.since = now;
   }
 
-  if (lastPumpAt) sceneTime += Math.min(250, now - lastPumpAt) * effects.rate;
+  var step = lastPumpAt ? Math.min(250, now - lastPumpAt) * effects.rate : 0;
   lastPumpAt = now;
 
   if (effects.frozen) return;
+  sceneTime += step;
   for (var i = 0; i < callbacks.length; i++) {
     if (!callbacks[i].area.near) continue;
     if (scrolling && !callbacks[i].whileScrolling) continue;
@@ -314,6 +315,10 @@ export function terrainExposure(celestial) {
 
 export function moonlight(moon) {
   return Math.pow(clamp(moon.fraction, 0, 1), 1.6) * smoothstep(0, 45, moon.altitude);
+}
+
+export function starCount(state) {
+  return state.portrait ? 108 : 168;
 }
 
 // Where the stars stand, for a state from sky-v3. The same every time for one size, so

@@ -191,8 +191,6 @@ import {
   }
 
   function drawPools(now) {
-    if (!pools) return;
-
     var season = fogSeason();
     var valley = valleySeason();
     var resolve = now - lastPoolField >= POOL_FIELD_MS;
@@ -462,19 +460,16 @@ import {
 
     birds = [];
     pools = null;
-
-    if (isNight()) {
-      nextBird = Infinity;
-      return;
-    }
-
-    buildPools();
-
-    // Soon, because a visit is short.
     flightClock = 0;
     lastRealTime = 0;
-    nextBird = 2000 + hash2(width, height, 907) * 1000;
     draw(reducedMotion ? FIXED_TIME : sceneNow());
+  }
+
+  // On the first daylight after a build, which may be long after it.
+  function startDay() {
+    buildPools();
+    // Soon, because a visit is short.
+    nextBird = flightClock + 2000 + hash2(width, height, 907) * 1000;
   }
 
   function draw(now) {
@@ -486,6 +481,7 @@ import {
       return;
     }
 
+    if (!pools) startDay();
     drawPools(now);
     drawBirds();
   }

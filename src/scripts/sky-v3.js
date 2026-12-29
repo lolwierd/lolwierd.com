@@ -17,6 +17,7 @@ import {
   sceneNow,
   flickerOffset,
   warpedField,
+  starCount,
   starSeats,
   moonlight,
   VADODARA,
@@ -445,7 +446,7 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     wanderers = [];
     if (!state.dark) return;
 
-    var count = state.portrait ? 108 : 168;
+    var count = starCount(state);
     var seats = starSeats(state, count + 24);
     stars = seats.slice(0, count);
     for (var w = 0; w < Math.min(7, seats.length - count - 7); w++) {
@@ -979,7 +980,7 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
 
       clockOverride = target ? target.getTime() : null;
       updateSky();
-      layoutPlate();
+      build();
       // The layers cache by phase, and noon to dusk is no change of phase.
       window.dispatchEvent(new Event("skyphasechange"));
       drawFrame(reducedMotion ? FIXED_TIME : sceneNow());
