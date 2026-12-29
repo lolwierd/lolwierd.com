@@ -306,14 +306,14 @@ export var SKY_THEMES = {
   },
   light: {
     ink: "#293039",
-    // Day inverts the tone curve, so tier 0 is the near rock rather than the
-    // snow. The ramp inverts with it: full ink up close, and the distance
-    // going pale and blue the way a hazy ridge does at noon. This is the same
-    // aerial perspective DAY_TONE_GAMMA already stretches, said in hue.
+    // Day inverts the tone curve, so tier 0 is the near rock rather than the snow.
+    // One warm charcoal in three strengths. It was slate, the blue of the far peaks,
+    // but the near slopes in the photograph are brown and the sky over them is warm,
+    // so the whole foreground sat there as one cold slab under a peach sky.
     terrainRamp: [
-      { ink: "#232a34", weight: 1.00 },
-      { ink: "#4a5a6d", weight: 0.90 },
-      { ink: "#7d8b9a", weight: 0.44 }
+      { ink: "#2f2822", weight: 1.00 },
+      { ink: "#5f544a", weight: 0.90 },
+      { ink: "#948778", weight: 0.44 }
     ],
     terrainAlpha: 0.87,
     dustAlpha: 0.18,
@@ -352,6 +352,10 @@ export var DAY_TONE_GAMMA = 1.62;
 // is full ink. Day and night are composed separately rather than inverted.
 export function terrainPaper(luminance, dark) {
   var value = luminance / 255;
+  // The near slopes are dark enough in the photograph that all of them landed in the
+  // densest ink and lost their shape. The whole plate is exposed up, evenly: lifting
+  // only the shadows squeezed the far rock and its snow into one flat grey.
+  if (!dark) value = clamp(value * 1.42 + 0.03, 0, 1);
   var density = dark
     ? 0.035 + 0.965 * Math.pow(smoothstep(0.055, 0.95, value), 1.27)
     : 0.018 + 0.982 * Math.pow(smoothstep(0.035, 0.84, 1 - value), DAY_TONE_GAMMA);

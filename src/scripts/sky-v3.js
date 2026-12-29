@@ -905,7 +905,7 @@ import {
     if (terrainShape) {
       // Snow used to be bare page paper. Give it its own cool surface instead.
       const highSun = smoothstep(4, 50, celestial.sun.altitude);
-      const snow = [lerp(210,197,highSun),lerp(207,209,highSun),lerp(196,214,highSun)];
+      const snow = [lerp(214,217,highSun),lerp(209,220,highSun),lerp(198,216,highSun)];
       ctx.fillStyle = state.dark ? "#0b1017" : `rgb(${snow.map(Math.round).join(',')})`;
       ctx.fill(terrainShape);
     }
