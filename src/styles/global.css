@@ -44,8 +44,7 @@
   --rule: rgba(35, 35, 34, 0.16);
   --accent: #9d4429;
   --canvas-ink: #293039;
-  --evening: #d98a62;
-  --foot: #39424c;
+  --foot: #443e39;
   /* Specks of it on their own. After dark a speck the colour of the edge is lost. */
   --loose: var(--foot);
   /* The ground the current inks were chosen against. Usually the page, but not
@@ -68,10 +67,6 @@
      them, so the left edge of the text is the same line everywhere. */
   --margin-col: minmax(11rem, 3fr) minmax(0, 9fr);
   --margin-gap: clamp(1.75rem, 4vw, 3.75rem);
-
-  /* A printed rule: the prose links' row of dots, used as a line. */
-  --rule-dots: repeating-linear-gradient(to right, var(--dot-ink) 0 1px, transparent 1px 4px);
-  --dot-ink: color-mix(in srgb, var(--ink-faint) 62%, transparent);
 
   /* The scenery runs this far past the first viewport and breaks up into paper.
      sky-v3 pays for it out of the photograph's overscan, which is a tenth of the
@@ -107,7 +102,6 @@
     --rule: rgba(224, 216, 201, 0.16);
     --accent: #dc7950;
     --canvas-ink: #e2d8c7;
-    --evening: #34465e;
     --foot: #25364e;
     --loose: #5a7192;
 }
@@ -126,7 +120,6 @@
     --rule: rgba(224, 216, 201, 0.16);
     --accent: #dc7950;
     --canvas-ink: #e2d8c7;
-    --evening: #34465e;
     --foot: #25364e;
     --loose: #5a7192;
   }
@@ -200,21 +193,14 @@ body {
   overflow-x: hidden;
 }
 
-/* One way of saying "this is a link", everywhere: a row of dots, the halftone the
-   mountain is made of, that prints solid when you reach it. Posts draw the same
-   rule by hand so it can flood from the left; see writing.css. */
 a {
   color: var(--accent);
-  text-decoration-style: dotted;
-  text-decoration-color: color-mix(in srgb, currentColor 72%, transparent);
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
   text-decoration-thickness: 1px;
   text-underline-offset: 0.23em;
 }
 
-a:hover {
-  text-decoration-style: solid;
-  text-decoration-color: currentColor;
-}
+a:hover { text-decoration-color: currentColor; }
 
 code,
 .site-name,
@@ -381,14 +367,6 @@ a { -webkit-tap-highlight-color: transparent; }
 .sky-budget dt { color: var(--ink-dim); }
 .sky-budget dd { margin: 0; color: var(--ink-strong); text-align: right; }
 
-.sky-sheet-note {
-  max-width: 20rem;
-  margin: 0.9rem 0 0;
-  color: var(--ink-dim);
-  font-size: var(--label);
-  line-height: 1.6;
-}
-
 .sky-sheet-foot {
   margin-top: 0.7rem;
   color: var(--ink-faint);
@@ -470,8 +448,6 @@ a { -webkit-tap-highlight-color: transparent; }
   text-transform: lowercase;
 }
 
-.site-name span { color: var(--ink-dim); }
-
 .site-mark {
   vertical-align: -0.4em;
   margin-right: 0.65rem;
@@ -528,6 +504,7 @@ a { -webkit-tap-highlight-color: transparent; }
 .hero-nav a {
   color: var(--ink);
   text-decoration: none;
+  transition: color 180ms ease;
   padding-block: 0.65rem;
   margin-block: -0.65rem;
 }
@@ -540,16 +517,6 @@ a { -webkit-tap-highlight-color: transparent; }
   width: min(100%, 37rem);
   /* hero-clearance.js sets --hero-copy-lift so the copy clears the ridge. */
   margin-top: max(0px, calc(var(--hero-copy-top) - var(--hero-copy-lift, 0px)));
-}
-
-/* Where the work is now, carried by the sentence that explains it rather than as
-   a third clause bolted onto the name. The masthead held that clause for a while
-   -- first availability, then the employer -- and it was always the longest thing
-   on a line meant to read as one. One accented word in the tagline says the same
-   thing where a reader is already looking. */
-.hero-copy .hero-where {
-  color: var(--accent);
-  font-weight: 600;
 }
 
 .hero-copy h1 {
@@ -652,7 +619,6 @@ a { -webkit-tap-highlight-color: transparent; }
   color: var(--ink-strong);
   font: var(--label-lg)/1.2 var(--mono);
   letter-spacing: 0.025em;
-  /* Solid, the one exception: dots over a dithered sky are just more sky. */
   text-decoration: underline solid color-mix(in srgb, var(--accent) 68%, transparent) 1px;
 }
 
@@ -706,8 +672,7 @@ a { -webkit-tap-highlight-color: transparent; }
 }
 
 /* The end of every page, on the same two columns as the rest of it: who in the
-   margin, how to reach them in the body. The address is the one thing here that
-   asks for anything, so it is the one thing set large. */
+   margin, how to reach them in the body. */
 .site-footer {
   display: grid;
   grid-template-columns: var(--margin-col);
@@ -723,17 +688,14 @@ a { -webkit-tap-highlight-color: transparent; }
 
 .site-footer p { margin: 0; }
 
-.footer-name { color: var(--ink-strong); }
-.footer-years { white-space: nowrap; }
-
 .contact-address {
   display: block;
   width: fit-content;
   max-width: 100%;
-  margin: 0 0 clamp(1.75rem, 3vw, 2.5rem);
+  margin: 0 0 1.1rem;
   color: var(--ink-strong);
-  font: 400 clamp(2rem, 5.2vw, 4rem) / 1.2 var(--serif);
-  letter-spacing: -0.04em;
+  font: 400 clamp(1.4rem, 2.2vw, 1.8rem) / 1.2 var(--serif);
+  letter-spacing: -0.025em;
 }
 
 .footer-links {
@@ -750,47 +712,19 @@ a { -webkit-tap-highlight-color: transparent; }
 
 .footer-links a:hover { color: var(--accent); }
 
-/* A link that is a name rather than part of a sentence: the same dots, in ink. */
+/* A link that is a name rather than part of a sentence stays in ink. */
 .print-link {
-  text-decoration-color: var(--dot-ink);
+  text-decoration-color: color-mix(in srgb, var(--ink-faint) 55%, transparent);
   text-underline-offset: 0.2em;
 }
 
 .print-link:hover,
 .print-link:focus-visible { color: var(--accent); }
 
-/* The rule grows with the type, to the cell the clouds are printed in. */
-.contact-address {
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.16em;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .site-name,
-  .hero-nav,
-  .hero-copy,
-  .hero-action {
-    animation: settle 350ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
-  .hero-nav { animation-delay: 90ms; }
-  .hero-copy { animation-delay: 150ms; }
-  .hero-action { animation-delay: 260ms; }
-}
-
 /* Paired with the inline hold script: the hero stays down until hero-clearance.js
    has finished placing it, so the ridge correction is never visible as a jump. */
 :root[data-hero-hold] .hero-copy {
   opacity: 0;
-}
-
-/* Paused rather than cancelled: `settle` is filled `both`, so pausing holds it
-   on its first frame and releasing plays the entrance once. Cancelling it left
-   the copy fully drawn during the hold and then snapped it back to opacity 0 to
-   animate in, which read as the hero appearing twice. */
-:root[data-hero-hold] .hero-copy,
-:root[data-hero-hold] .hero-action {
-  animation-play-state: paused;
 }
 
 /* Only while the sky is actually changing phase, so ordinary hover colours are
@@ -803,17 +737,6 @@ a { -webkit-tap-highlight-color: transparent; }
   }
 }
 
-@keyframes settle {
-  from {
-    opacity: 0;
-    transform: translateY(0.55rem);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 @media (min-width: 1100px) and (min-aspect-ratio: 16/10) {
   .hero-copy {
     --hero-copy-top: clamp(4.6rem, 11vh, 7.5rem);
@@ -823,10 +746,6 @@ a { -webkit-tap-highlight-color: transparent; }
   .hero-copy h1 {
     font-size: clamp(2.7rem, 3.55vw, 3.55rem);
   }
-}
-
-@media (max-width: 860px) {
-  .site-role { display: none; }
 }
 
 @media (max-width: 760px) {
@@ -902,22 +821,8 @@ a { -webkit-tap-highlight-color: transparent; }
   line-height: 1.55;
 }
 
-.portfolio-hero .hero-action {
-  margin-top: 0.7rem;
-  font-size: var(--label-lg);
-  text-underline-offset: 0.35em;
-}
-
-.hero-action span {
-  display: inline-block;
-  color: var(--accent);
-  margin-left: 0.6rem;
-}
-
-.portfolio-hero .hero-action:hover { color: var(--accent); }
-
 @media (max-width: 760px) {
-  .portfolio-hero .hero-copy h1 { font-size: clamp(1.95rem, 10vw, 2.8rem); }
+  .portfolio-hero .hero-copy h1 { font-size: clamp(1.8rem, 9.2vw, 2.8rem); }
   .portfolio-hero .hero-copy > p { max-width: 25rem; }
 }
 
@@ -951,10 +856,12 @@ a { -webkit-tap-highlight-color: transparent; }
   background: none;
   color: #e6e8eb;
   font: var(--label)/1.2 var(--mono);
-  text-shadow: 0 1px 3px #0b1017;
+  /* The rock behind it is lit now, so the letters bring their own shade. */
+  text-shadow: 0 0 2px #1c1815, 0 0 6px #1c1815, 0 0 12px #1c1815;
   cursor: pointer;
 }
 
+.watch-sky svg { filter: drop-shadow(0 0 2px #1c1815) drop-shadow(0 0 4px #1c1815); }
 .watch-sky:hover { color:#fff; }
 .sky-return { position:fixed; right:max(1rem, env(safe-area-inset-right)); top:max(1rem, env(safe-area-inset-top)); z-index:50; width:44px; height:44px; padding:0; border:0; color:var(--ink); background:none; font:26px/1 var(--sans); cursor:pointer; opacity:0.65; }
 .sky-return:hover, .sky-return:focus-visible { opacity:1; }

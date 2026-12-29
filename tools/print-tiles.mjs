@@ -7,10 +7,7 @@
 
 import { deflateSync } from "node:zlib";
 import { writeFileSync } from "node:fs";
-import {
-  EDGE_HEIGHT, EDGE_TILE, EVENING_HEIGHT, EVENING_WIDTH,
-  blueLevel, edgeOffset, edgeSway, eveningColumn, eveningThreshold, eveningTone, isPaper
-} from "../src/scripts/ink-fields.js";
+import { EDGE_HEIGHT, EDGE_TILE, blueLevel, edgeOffset, edgeSway, isPaper } from "../src/scripts/ink-fields.js";
 
 const assets = new URL("../public/assets/", import.meta.url);
 
@@ -23,11 +20,6 @@ for (const [name, scale] of [["seam.png", 1], ["seam-2x.png", 2]]) {
     return isPaper(at, offsets[x] * edgeSway(at), blueLevel(x, y));
   });
 }
-
-const columns = Array.from({ length: EVENING_WIDTH }, (_, x) => eveningColumn(x, 0));
-print("evening.png", EVENING_WIDTH, EVENING_HEIGHT, (x, y) =>
-  eveningTone(columns[x], (y + 0.5) / EVENING_HEIGHT) * 255 > eveningThreshold(x, y)
-);
 
 // A one-bit PNG with a transparent zero, which is all a mask needs.
 function print(name, width, height, isInk) {

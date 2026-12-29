@@ -6,15 +6,13 @@
    you are in. Rules only separate entries. Inside one, space does it. */
 
 .content-section {
-  padding-block: clamp(3.5rem, 6vw, 5.5rem) clamp(4.5rem, 8vw, 7.5rem);
+  padding-block: clamp(3rem, 5vw, 4.5rem) 0;
 }
-
-.content-section + .content-section { border-top: 1px solid var(--rule); }
 
 /* The pixel face at twice its grid: its pixel is then two CSS pixels, the cell the
    clouds and the sun are printed in. */
 .section-title {
-  margin: 0 0 clamp(2.25rem, 4vw, 3.25rem);
+  margin: 0 0 1.75rem;
   color: var(--ink-strong);
   font: 400 var(--pixel) / 1 var(--mono);
 }
@@ -25,11 +23,11 @@
   gap: 0 var(--margin-gap);
   /* The name and the first line said about it sit on one line. */
   align-items: first baseline;
-  padding-top: 1.75rem;
-  background: var(--rule-dots) 0 0 / 100% 1px no-repeat;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--rule);
 }
 
-.spread + .spread { margin-top: clamp(2.75rem, 4.5vw, 4rem); }
+.spread + .spread { margin-top: 2.25rem; }
 
 .spread-margin {
   position: sticky;
@@ -51,16 +49,6 @@
 
 .spread-body { min-width: 0; }
 
-/* The sentence a person would say, before the list a recruiter would read. */
-.lede {
-  max-width: 26em;
-  margin: 0;
-  color: var(--ink-strong);
-  font: 400 clamp(1.3rem, 1.95vw, 1.7rem) / 1.36 var(--serif);
-  letter-spacing: -0.018em;
-  text-wrap: balance;
-}
-
 .summary {
   max-width: 36rem;
   margin: 0;
@@ -70,97 +58,21 @@
   text-wrap: pretty;
 }
 
-/* --- the tally ------------------------------------------------------------ */
+.summary + .summary { margin-top: 1rem; }
 
-/* Four numbers set large are four numbers. Printed as that many dots they are a
-   comparison, and it costs a gradient. */
-.tally {
-  /* Held back from full ink: four thousand of anything at full strength is the
-     brightest thing on the page after dark. */
-  --tally-ink: color-mix(in srgb, var(--canvas-ink) 80%, var(--page));
-  --pitch: 4px;
-  --tallest: 40;
-  margin: clamp(2.5rem, 4.5vw, 3.75rem) 0 0;
-  color: var(--ink-dim);
-  font: var(--label) / 1.6 var(--mono);
-}
-
-.tally ul {
-  display: grid;
-  grid-template-columns: auto repeat(3, minmax(0, 1fr));
-  gap: 0 clamp(1.5rem, 3.4vw, 2.75rem);
-  margin: 1.4rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tally li {
-  display: grid;
-  grid-template-rows: calc(var(--tallest) * var(--pitch)) auto auto;
-  align-content: start;
-}
-
-.dots {
-  position: relative;
-  align-self: end;
-  /* The last column and row keep their gap, so trim it: the plate is the dots. */
-  width: calc(var(--cols) * var(--pitch) - var(--pitch) + 2px);
-  height: calc(var(--rows) * var(--pitch) - var(--pitch) + 2px);
-  background: conic-gradient(from 270deg at 2px 2px, var(--tally-ink) 25%, transparent 0)
-    0 0 / var(--pitch) var(--pitch);
-}
-
-/* Drawn dot by dot while it prints, and for good where it is still running. */
-.dots[data-inked] { background: none; }
-
-.ink-dots {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  color: var(--tally-ink);
-}
-
-/* The one set of them that was running. */
-.tally .tally-live { --tally-ink: var(--accent); }
-
-.tally strong {
-  margin: 1.1rem 0 0.35rem;
-  color: var(--ink-strong);
-  font: 400 clamp(1.7rem, 2.6vw, 2.3rem) / 1 var(--serif);
-  letter-spacing: -0.03em;
-}
-
-/* --- notes ---------------------------------------------------------------- */
-
-.work-notes {
-  display: grid;
-  gap: 1.6rem;
-  margin: clamp(2.75rem, 5vw, 4rem) 0 0;
-}
-
-.work-notes > div {
-  display: grid;
-  grid-template-columns: minmax(8rem, 10.5rem) minmax(0, 36rem);
-  gap: 0 1.5rem;
-}
-
-.work-notes dt,
-.work-notes dd { margin: 0; }
-
-.work-notes dt {
-  color: var(--ink-dim);
-  font: var(--label) / 1.65rem var(--mono);
-}
-
-.work-notes dd {
+.did {
+  max-width: 36rem;
+  margin: 1.25rem 0 0;
+  padding-left: 1.1rem;
   color: var(--ink);
-  font-size: 0.97rem;
-  line-height: 1.65rem;
-  text-wrap: pretty;
+  font-size: 1rem;
+  line-height: 1.7;
 }
 
-.more-work { margin-top: 1.6rem; }
+.did li + li { margin-top: 0.6rem; }
+.did li::marker { color: var(--ink-faint); }
+
+.more-work { margin-top: 0.75rem; }
 
 .more-work summary {
   display: flex;
@@ -178,134 +90,40 @@
 .more-work summary:hover { color: var(--accent); }
 .more-work summary::before { content: "+"; color: var(--accent); }
 .more-work[open] summary::before { content: "−"; }
-.more-work .work-notes { margin-top: 1.1rem; }
-.more-work + .work-notes { margin-top: 1.6rem; }
+.more-work .did { margin-top: 0.25rem; }
 
-/* A dot between items, never after the last one on a line. Each item carries its
-   separator in front, inside the gap, and the list clips its own left edge, so
-   whichever item starts a line has its dot cut off and none is left dangling at
-   the end of the line above. */
-.stack,
-.tags {
-  --separation: 3ch;
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: var(--separation);
-  overflow: hidden;
-}
-
-/* Scannable stack list. Everything here is already named in the notes above, but
-   a recruiter skimming for a keyword should not have to read prose to find it. */
-.work-notes .stack {
-  color: var(--ink-dim);
-  font: var(--label) / 1.65rem var(--mono);
-}
-
-.stack span,
-.tags span {
-  position: relative;
-}
-
-.stack span::before,
-.tags span::before {
-  content: "·";
-  content: "·" / "";
-  position: absolute;
-  left: calc(-1 * var(--separation));
-  width: var(--separation);
-  color: var(--ink-faint);
-  text-align: center;
-}
-
-/* --- the screenshot ------------------------------------------------------- */
-
-/* A window has to be standing on something. This one stands on the evening sky,
-   in the same dither, rather than floating on the paper with a drop shadow. The
-   tile hangs from the top, where the sky is empty, so a shorter plate loses the
-   horizon and never the fade. */
-.plate {
-  margin: 2rem 0 0;
-}
-
-.plate a {
-  --cell: 2px;
-  position: relative;
+/* Its own window, its own shadow, on the page. At most 700px, which is every pixel
+   it has on a dense display. */
+.shot {
   display: block;
-  padding: clamp(1rem, 5.5%, 3.25rem) clamp(0.75rem, 9%, 6rem);
-  overflow: hidden;
-  background: var(--page-deep);
-  isolation: isolate;
+  max-width: 43.75rem;
+  margin-top: 1.75rem;
 }
 
-.plate a::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--evening);
-  -webkit-mask: url("/assets/evening.png") 0 0 / calc(480 * var(--cell)) calc(320 * var(--cell)) repeat-x;
-  mask: url("/assets/evening.png") 0 0 / calc(480 * var(--cell)) calc(320 * var(--cell)) repeat-x;
-  image-rendering: pixelated;
-}
-
-.plate a[data-inked]::before { display: none; }
-
-.ink-evening {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: -1;
-  color: var(--evening);
-  image-rendering: pixelated;
-}
-
-.plate img {
+/* The file has a margin around the window for its shadow. Take it back, so the
+   window's edge and not the file's lines up with the text. */
+.shot img {
+  position: relative;
+  left: -2.2%;
   display: block;
   width: 100%;
   height: auto;
 }
 
-.plate figcaption {
-  margin-top: 0.8rem;
-  color: var(--ink-faint);
-  font: var(--label) / 1.6 var(--mono);
-}
-
-.project-note {
+.spread-rest {
   display: grid;
   grid-template-columns: var(--margin-col);
   gap: 0 var(--margin-gap);
-  margin: clamp(2.75rem, 4.5vw, 4rem) 0 0;
-  color: var(--ink-faint);
-  font: var(--label) / 1.75 var(--mono);
+  margin: 2.5rem 0 clamp(3.5rem, 6vw, 5rem);
 }
 
-.project-note span { grid-column: 2; }
-.project-note a { color: var(--ink-dim); }
+.spread-rest > * { grid-column: 2; }
 
 /* The footer follows straight on from the last section. */
 .reading-inner > .site-footer { margin-top: 0; }
 
-/* A narrower body still has to hold a hundred dots and three neighbours. */
-@media (max-width: 1180px) {
-  .tally { --pitch: 3px; }
-}
-
-/* And below this it cannot: the accounts take the width, the rest line up under
-   them, and the notes give up their label column to the prose. */
-@media (max-width: 920px) {
-  .tally ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.75rem 1rem; }
-  .tally li { --tallest: 19; }
-  .tally li:first-child { --tallest: 40; grid-column: 1 / -1; }
-
-  .work-notes > div { grid-template-columns: minmax(0, 36rem); gap: 0.35rem; }
-
-  /* Half the size, so a small plate still has a whole evening in it. */
-  .plate a { --cell: 1px; }
-}
-
 @media (max-width: 760px) {
-  .content-section { padding-block: 2.5rem 3.75rem; }
+  .content-section { padding-top: 2.5rem; }
   .section-title { margin-bottom: 1.9rem; }
 
   .spread {
@@ -321,18 +139,9 @@
   .spread-margin h3 { margin-bottom: 0.35rem; }
   .spread + .spread { margin-top: 2.5rem; }
 
-  .lede { font-size: 1.28rem; }
-
   .summary,
-  .work-notes dd { font-size: 15px; }
+  .did { font-size: 15px; }
 
-  .plate a { padding: 1.6rem 1.25rem 1.1rem; }
 
-  .project-note { display: block; }
-}
-
-/* Still four thousand, just stood on its shorter side. */
-@media (max-width: 345px) {
-  .tally li:first-child { --tallest: 50; }
-  .tally li:first-child .dots { --cols: 80 !important; --rows: 50 !important; }
+  .spread-rest { display: block; }
 }

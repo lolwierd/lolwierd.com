@@ -1,7 +1,7 @@
 ---
 import PageLayout from "../../layouts/PageLayout.astro";
 import "../../styles/writing.css";
-import { formatDate, getPosts, isoDate, postUrl, readingTime } from "../../lib/writing.js";
+import { formatDate, getPosts, isoDate, postUrl } from "../../lib/writing.js";
 
 const posts = await getPosts();
 
@@ -36,9 +36,7 @@ for (const post of posts) {
             {group.posts.map((post) => (
               <article class="entry">
                 <p class="entry-slug">
-                  <time datetime={isoDate(post.data.date)}>{formatDate(post.data.date)}</time>
-                  <span> · {readingTime(post.body)} min</span>
-                  {post.data.tags.length > 0 && <span> · {post.data.tags.join(" · ")}</span>}
+                  <time datetime={isoDate(post.data.date)}>{formatDate(post.data.date).slice(0, 6)}</time>
                   {post.data.draft && <span class="draft"> · draft</span>}
                   {" "}<a class="owner-edit" href={`/admin#${post.id}`}>edit</a>
                 </p>

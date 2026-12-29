@@ -112,8 +112,8 @@ import { effects, motionMedia, isCoarse, sceneNow } from "./sky-shared.js";
       '<p class="sky-readout-title">' + info.title + "</p>" +
       '<p class="sky-readout-facts">' + lines + "</p>" +
       (info.ref
-        ? '<a class="sky-readout-ref" href="' + info.ref + '" rel="noreferrer" target="_blank">what it is ↗</a>'
-        : '<a class="sky-readout-ref" href="/colophon/">how this sky is made ↗</a>');
+        ? '<a class="sky-readout-ref" href="' + info.ref + '" rel="noreferrer" target="_blank">what it is</a>'
+        : '');
 
     box.style.left = Math.round(x) + "px";
     box.style.top = Math.round(y) + "px";

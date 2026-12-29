@@ -1,29 +1,19 @@
-// The ink outside the hero, moving.
+// The edge of the range, moving: loose ink that changes shape slowly, with a few
+// specks always coming away from it. It is under the mountain on the front page and
+// across the top of the reading pages, and nothing else outside the hero moves.
 //
-// Four places, and each moves for a reason that belongs to it. The edge of the
-// range is loose ink in a breeze. The evening behind the screenshot is weather.
-// The tally prints itself the way it would be printed, and then the machines that
-// were running carry on running. Everything else on the page is type, and type
-// holds still.
-//
-// All of it starts from the picture the stylesheet has already drawn: see
-// ink-fields.js. All of it runs on the sky's loop, sleeps out of view, and never
-// starts under reduced motion.
+// It starts from the picture the stylesheet has already drawn, runs on the sky's
+// loop, sleeps out of view, and never starts under reduced motion.
 
-import { hash2, listenMedia, motionMedia, onFrameAnywhere } from "./sky-shared.js";
-import { EDGE_HEIGHT, EDGE_TILE, EVENING_HEIGHT } from "./ink-fields.js";
-import { edgePrinter, eveningPrinter } from "./ink-gl.js";
+import { motionMedia, onFrameAnywhere } from "./sky-shared.js";
+import { EDGE_HEIGHT, EDGE_TILE } from "./ink-fields.js";
+import { edgePrinter } from "./ink-gl.js";
 
 function start() {
   const page = document.querySelector(".page");
   const ground = document.querySelector(".reading-ground");
   if (page) edge(page, "ink");
   if (ground) edge(ground, "paper");
-
-  document.querySelectorAll(".plate a").forEach(evening);
-
-  const tally = document.querySelector(".tally");
-  if (tally) print(tally);
 }
 
 // --- shared ---------------------------------------------------------------
@@ -173,177 +163,6 @@ function edge(host, printing) {
       grain.y += (grain.vy + 9 * Math.sin(grain.wobble + seconds * 3.1)) * step;
     }
   }
-}
-
-// --- the evening ----------------------------------------------------------
-
-function evening(host) {
-  const canvas = canvasIn(host, "ink-evening");
-  const print = eveningPrinter(canvas);
-  if (!print) return canvas.remove();
-  orStill(canvas, host);
-
-  const size = sizeOf(host);
-  const colors = inks(canvas, (style) => ({
-    ink: rgba(style.color),
-    cell: parseFloat(style.getPropertyValue("--cell")) || 2
-  }));
-
-  play(host, (seconds) => {
-    const { ink, cell } = colors();
-    const w = Math.ceil(size.width / cell);
-    const h = Math.min(EVENING_HEIGHT, Math.ceil(size.height / cell));
-    if (!w || !h) return;
-    if (canvas.width !== w || canvas.height !== h || canvas.style.width !== `${w * cell}px`) {
-      canvas.width = w;
-      canvas.height = h;
-      canvas.style.width = `${w * cell}px`;
-      canvas.style.height = `${h * cell}px`;
-    }
-    print({ seconds, ink });
-    host.setAttribute("data-inked", "");
-  });
-}
-
-// --- the tally ------------------------------------------------------------
-
-// Every plate prints at the same number of dots a second. Twenty land at once, a
-// hundred and forty in a blink, and four thousand take long enough to notice, so
-// the wait says the same thing the area does.
-const DOTS_A_SECOND = 1900;
-
-function print(tally) {
-  const plates = [...tally.querySelectorAll(".dots")].map((plate) => ({
-    plate,
-    live: !!plate.closest(".tally-live"),
-    canvas: null,
-    // Looked up now and then and not once, because the stylesheet stands the big
-    // plate on its shorter side on a narrow phone, and a phone can be turned.
-    look: inks(plate, (style) => ({
-      cols: parseInt(style.getPropertyValue("--cols"), 10),
-      rows: parseInt(style.getPropertyValue("--rows"), 10),
-      pitch: parseFloat(style.getPropertyValue("--pitch")) || 4,
-      color: style.getPropertyValue("--tally-ink")
-    }))
-  }));
-
-  // Blanked only as it is about to come into view, never at load: until then, and
-  // for anything that reads the page without scrolling it, the dots are all there.
-  // Someone can stop scrolling anywhere, so any of it showing is enough to start, and
-  // nobody is left looking at an empty plate.
-  const box = tally.getBoundingClientRect();
-  let began = box.top > window.innerHeight ? null : -Infinity;
-  if (began === null) {
-    const near = new IntersectionObserver((entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return;
-      near.disconnect();
-      if (began === null) plates.forEach((item) => draw(item, 0, 0));
-    }, { rootMargin: "0px 0px 30% 0px" });
-    near.observe(tally);
-
-    // At once when it is properly in view, and shortly after if only a sliver is and
-    // the reader has stopped there.
-    const list = tally.querySelector("ul");
-    let waiting = 0;
-    const begin = () => {
-      window.clearTimeout(waiting);
-      proper.disconnect();
-      sliver.disconnect();
-      if (began === null) began = "next";
-    };
-    const proper = new IntersectionObserver((entries) => {
-      if (entries[entries.length - 1].isIntersecting) begin();
-    }, { rootMargin: "0px 0px -8% 0px" });
-    const sliver = new IntersectionObserver((entries) => {
-      window.clearTimeout(waiting);
-      if (entries[entries.length - 1].isIntersecting) waiting = window.setTimeout(begin, 500);
-    });
-    proper.observe(list);
-    sliver.observe(list);
-
-    // Blank is a state to pass through, never one to be left in.
-    window.addEventListener("beforeprint", () => plates.forEach(settle));
-    listenMedia(motionMedia, () => plates.forEach(settle));
-  }
-
-  play(tally, (seconds) => {
-    if (began === null) return;
-    if (began === "next") began = seconds;
-    const count = (seconds - began) * DOTS_A_SECOND;
-    for (const item of plates) {
-      if (item.settled) continue;
-      const { cols, rows } = item.look();
-      if (item.live || count < cols * rows) draw(item, count, seconds);
-      else settle(item);
-    }
-  });
-
-  function settle(item) {
-    if (item.canvas) item.canvas.remove();
-    item.canvas = null;
-    item.settled = !item.live;
-    item.plate.removeAttribute("data-inked");
-  }
-
-  // Only ever the dots that changed: the ones that have just landed, and on the live
-  // plate the ones that are busy.
-  function draw(item, count, seconds) {
-    const look = item.look();
-    const { cols, rows, pitch, color } = look;
-    const scale = Math.max(1, Math.round(window.devicePixelRatio || 1));
-    if (!item.canvas) {
-      item.canvas = canvasIn(item.plate, "ink-dots");
-      item.context = item.canvas.getContext("2d");
-      item.plate.setAttribute("data-inked", "");
-      item.drawn = null;
-    }
-    const drawnAs = [cols, rows, pitch, color, scale].join();
-    if (item.drawn !== drawnAs) {
-      item.drawn = drawnAs;
-      item.landed = 0;
-      item.order = printOrder(cols, rows);
-      item.strength = new Float32Array(cols * rows).fill(1);
-      item.canvas.width = ((cols - 1) * pitch + 2) * scale;
-      item.canvas.height = ((rows - 1) * pitch + 2) * scale;
-      item.context.fillStyle = getComputedStyle(item.canvas).color;
-    }
-
-    const { context, order, strength } = item;
-    const dot = (cell, alpha) => {
-      const x = (cell % cols) * pitch * scale;
-      const y = Math.floor(cell / cols) * pitch * scale;
-      if (alpha !== 1 || strength[cell] !== 1) context.clearRect(x, y, 2 * scale, 2 * scale);
-      context.globalAlpha = alpha;
-      context.fillRect(x, y, 2 * scale, 2 * scale);
-      strength[cell] = alpha;
-    };
-
-    const upTo = Math.min(order.length, Math.floor(count));
-    while (item.landed < upTo) dot(order[item.landed++], 1);
-    if (!item.live) return;
-    for (let i = 0; i < item.landed; i++) {
-      const alpha = working(order[i], seconds);
-      if (alpha !== strength[order[i]]) dot(order[i], alpha);
-    }
-  }
-}
-
-// Left to right like the rule under a link, with the front of it ragged.
-function printOrder(cols, rows) {
-  const cells = Array.from({ length: cols * rows }, (_, i) => i);
-  const when = cells.map((i) => (i % cols) + hash2(i % cols, Math.floor(i / cols), 31) * Math.max(3, cols * 0.22));
-  return cells.sort((a, b) => when[a] - when[b]);
-}
-
-// A machine doing work. Each keeps its own hours: idle for several seconds, busy for
-// a moment, idle again, so about one in eight is working at any time and the plate
-// stays a plate. It dims and never goes out, because it is one of 380 and the count
-// has to stay true.
-function working(index, seconds) {
-  const period = 4 + hash2(index, 3, 41) * 8;
-  const at = (seconds / period + hash2(index, 5, 41)) % 1;
-  if (at > 0.12) return 1;
-  return 1 - 0.6 * Math.sin((at / 0.12) * Math.PI);
 }
 
 if (!motionMedia.matches) start();

@@ -1,21 +1,14 @@
-// The two pieces of printed tone that live outside the hero: the ragged edge where
-// the range runs out of ink, and the evening the screenshot stands on.
+// The ragged edge where the range runs out of ink, as arithmetic. No DOM, because it
+// is run twice: tools/print-tiles.mjs prints it at time zero as the still tiles in
+// public/assets, and living-ink.js runs it forward from zero on the graphics card.
+// The shader in ink-gl.js is these functions in the other language. Change one and
+// change the other, or the page jumps when the canvas takes over.
 //
-// Only the arithmetic is here, with no DOM in it, because it is run twice. The
-// still tiles in public/assets are these functions at time zero, printed to PNG by
-// tools/print-tiles.mjs. living-ink.js runs them forward from zero, on the graphics
-// card, from the same wave tables: the shaders in ink-gl.js are these functions in
-// the other language. Change one and change the other.
-// So the page is finished before any script arrives, reduced motion keeps exactly
-// that picture, and when the canvas takes over there is nothing to see happen.
-//
-// In both, the threshold under each dot never changes and the tone above it does.
-// A dot flips only when the tone crosses it. That is why the edge can move without
-// the grain swimming, and why it is a threshold tile and not the error diffusion
-// the terrain uses: diffused error depends on every dot before it, so nudging one
-// end of a row reshuffles the other.
+// The threshold under each dot never changes and the tone above it does, so the edge
+// moves without the grain swimming. That needs a threshold tile and not the error
+// diffusion the terrain uses, where nudging one end of a row reshuffles the other.
 
-import { bayerThreshold, clamp, hash2, smoothstep } from "./dither-math.js";
+import { hash2, smoothstep } from "./dither-math.js";
 
 // Blue noise, 64 by 64, six bits a cell. Void and cluster. It scatters the way
 // diffused dots scatter, with none of the lattice an ordered tile would show.
@@ -161,35 +154,4 @@ export function edgeSway(height) {
 
 export function isPaper(height, bend, level) {
   return height + bend > paperAt[level];
-}
-
-// --- the evening ----------------------------------------------------------
-
-export const EVENING_WIDTH = 480;
-export const EVENING_HEIGHT = 320;
-
-export const horizon = waves([1, 2, 3], 4, 0.13, 0.34);
-export const bank = waves([2, 3, 5], 9, 0.18, 0.45);
-export const body = waves([2, 5, 7], 23, 0.25, 0.55);
-
-// Per column, because nothing in it depends on the row.
-export function eveningColumn(x, seconds) {
-  const turn = (x / EVENING_WIDTH) * Math.PI * 2;
-  return {
-    horizon: horizon.at(turn, seconds) * 0.07,
-    bank: 0.42 - bank.at(turn, seconds) * 0.05,
-    weight: 0.13 * clamp(1 + 0.75 * body.at(turn, seconds), 0.1, 2.2)
-  };
-}
-
-export function eveningTone(column, height) {
-  const sky = Math.pow(clamp((height + column.horizon * (1 - height) - 0.1) / 0.9, 0, 1), 1.25) * 0.62;
-  const away = (height - column.bank) / 0.09;
-  return Math.min(0.72, sky + column.weight * Math.exp(-away * away));
-}
-
-// The sky's own ordered dither, with the eighth of noise the clouds have in it. In
-// 255ths, because that is what a texture holds and both printers have to agree.
-export function eveningThreshold(x, y) {
-  return Math.round((bayerThreshold(x, y) * 0.875 + ((blueLevel(x, y) + 0.5) / LEVELS) * 0.125) * 255);
 }

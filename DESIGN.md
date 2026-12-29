@@ -98,9 +98,8 @@ bodies continue behind the writing. This is an illustration driven by a real clo
 not a sky chart. These choices supersede exact screen-position constraints above.
 
 Three work examples lead; the remaining seven are preserved in native details.
-The handover figures precede the examples. CBManager has a real screenshot from
-its repository, and contact ends with a readable email address. Mobile labels
-use whole-pixel font sizes and roomier tap targets.
+CBManager has a real screenshot from its repository, and contact ends with a
+readable email address.
 
 ## September lighting revision
 
@@ -305,111 +304,58 @@ the threshold runs per dot, into a pixel buffer that is wiped and uploaded only
 where the deck was or now is. Most builds have no deck on the range at all, and
 those skip the land plate entirely.
 
-## Below the fold is the same press
+## The range by day is warm
 
-The hero was printed and everything under it was a tidy document: a hard cut,
-then hairlines at every level, `01 WORK` in small capitals, four big numbers in a
-row. Nothing down there could have told you which site it belonged to. These rules
-replace what is said above about the scenery ending cleanly, and about quiet
-labels.
+It was printed in slate, the blue of the far peaks, so by day the near slopes were
+one cold slab under a peach sky. In the photograph they are brown. The day plate is
+one warm charcoal in three strengths now, exposed up evenly so the slopes keep their
+shape. Splitting it into brown near and blue far was tried and cut the picture in
+half; lifting only the shadows turned the far peaks into flat grey. Night is
+unchanged.
 
-**The seam.** The range runs 64px past the first viewport and breaks up into
-paper. It is the page colour rising over the plate, not rock drawn onto the page,
-so it is right at every hour without being told the hour. It is stippled in
-dots the size of the terrain's own, one device pixel, because paper cells any
-larger than the rock's are the LED strip again; that is why there are two tiles. The 64px come out of the photograph's overscan, which sky-v3 was already
-drawing below the canvas and throwing away, so nothing above the fold moved:
-`frame` is the first viewport and the composition is measured from that, `height`
-is the canvas. Keep the seam under a tenth of the shortest hero or the crop starts
-to change.
+## Below the fold
 
-**Reading pages open on the last of that ink.** They still have no scene, for the
-reasons already given. They get the foot of the seam across the top and then
-paper. Only the foot: the first half of the tile is solid ink and on its own is a
-slate bar. It fits above the masthead, which stays on the same line on every
-page.
+Plain. Names and dates in the margin, sentences beside them, a hairline between
+entries. `--margin-col` is shared by work, projects, posts, the writing index, the
+colophon and the footer, and the two columns meet on their first baseline.
 
-**One dot each.** The Excloud figures are printed as their own count of dots, at
-the cell the clouds are made of. 4,000 is a hundred by forty. If a number changes,
-`--cols` times `--rows` has to equal it, or it is decoration pretending to be a
-chart. The running VMs are the one set in the accent.
+The hero is where the site spends its effort. An earlier pass tried to carry that
+effort down the page and it came out as decoration: the Excloud figures as four big
+numbers over a dot chart, the screenshot on a dithered gradient, paragraphs set as
+display type, an oversized email, dotted rules. It read as generated, because all
+of it was there to look designed. Before adding something under the hero, say what
+the reader would lose without it.
 
-**Two columns.** The margin says what a thing is and the body says what there is
-to say about it: `--margin-col`, shared by work, projects, the footer, the
-colophon, the writing index and a post, so a title does not jump sideways between
-the list and the piece. The two columns meet on their first baseline. Dotted rules
-separate entries, solid ones separate sections, and nothing inside an entry gets a
-rule.
+## The edge
 
-**The screenshot stands on the evening sky.** A dark window floating on paper with
-a drop shadow is the one thing on the page that was not printed.
+The range runs 64px past the first viewport and breaks up into paper. The reading
+pages open on the last of that ink. It changes shape slowly, with a few specks
+always coming away, and it is the only thing outside the hero that moves.
 
-**One kind of link.** A row of dots that prints solid when you reach it. The hero's
-link is solid already, because dots over a dithered sky are just more sky.
+- The 64px come out of photograph sky-v3 already drew below the canvas, so nothing
+  above the fold shifts. `frame` is the first viewport and `height` is the canvas.
+  Keep the seam under a tenth of the shortest hero.
+- Its dots are one device pixel, like the terrain's. Any larger and paper on dark
+  rock is the LED strip again.
+- `ink-fields.js` is the arithmetic, `ink-gl.js` is the same arithmetic as a shader,
+  and `node tools/print-tiles.mjs` prints the still version. Change them together.
+- It keeps moving through a scroll. It has no gusts: one was tried, and it was a
+  wave across the page just as somebody first scrolled down.
+- Reduced motion, or no graphics card, leaves the still version.
 
-**Code is legible first.** Vitesse is drawn for white and for black. On this paper
-its comments were 1.8:1. The hues are kept and their lightness is capped by day
-and floored at night, in writing.css and again in admin.css.
+The shared loop now stops when nothing on screen needs it. The sky used to paint all
+five layers behind the whole page.
 
-## What moves below the fold, and why
+## Type
 
-Four things, and each has its own reason. Type holds still.
+Iowan Old Style only exists on Apple devices. Petrona is the fallback, scaled to its
+x-height, and a Mac never downloads it. Check the site somewhere else before
+believing the type. Posts are set in the serif.
 
-**The edge of the ink.** The front changes shape in place, slowly and all the time,
-and a few specks are always coming away from it. The threshold under each dot is
-fixed and only the tone above it moves, so the grain never swims. That is also why
-the edge is blue noise and not the terrain's error diffusion, which reshuffles a
-whole row when one end of it is nudged. On reading pages the loose ink is stopped
-short of the masthead. Gusts were tried and taken out: a wave tearing across the
-whole front is an event, and it kept landing just as somebody first scrolled to it.
+Departure Mono is drawn on an 11-unit grid, so it is exact at 11px and 22px and
+smears between them on an ordinary display. Labels are 11 and section titles are
+22. The masthead is 13 on dense displays only. Code is 13, because 11 is too small to
+read a listing at.
 
-These keep moving while the page scrolls, and are already moving when you reach
-them. The sky's canvases are the size of the screen and still stand down for a
-scroll, but a strip that freezes under a moving hand is worse than anything
-stopping it saves. The edge and the evening are drawn on the graphics card at the
-display's own rate: printed a dot at a time in the page's thread they managed
-fifteen frames a second, and the specks hopped.
-
-**The tally.** Every plate prints at the same number of dots a second. Twenty land
-at once and four thousand take two seconds, so the wait says what the area says.
-Afterwards only the machines that were running keep working. They dim and never go
-out, because the count has to stay true. The plates are blanked only as they come
-within reach of the window, so the page is whole for anything that reads it
-without scrolling.
-
-**The evening.** Weather, at a cloud's pace.
-
-**Between pages.** The masthead stands still and a title travels from the list to
-the top of its piece. Only from where you can see it: anything off screen fades
-instead, or it arrives from thousands of pixels away. It is the stylesheet asking the browser, and a browser that
-cannot simply changes pages.
-
-The still tiles are the same functions at time zero, printed by
-`node tools/print-tiles.mjs`. Run it after touching `ink-fields.js`, or the page
-jumps when the canvas takes over. The shaders in `ink-gl.js` are the same functions
-again, so a change to one is a change to both. Where there is no graphics card, and
-under reduced motion, the tiles simply stay.
-
-Everything runs on the shared loop, and the loop now stops when nothing on screen
-needs it. That includes the sky: it used to paint all five layers at full rate
-behind the whole page, so everything under the hero scrolled against a sky nobody
-could see.
-
-## The faces, as other people see them
-
-Iowan Old Style exists on Apple devices and nowhere else. Everyone else was
-getting Palatino, Georgia or DejaVu, set to letterspacing chosen for Iowan.
-Petrona is second in the stack now: the nearest open face in width and colour,
-scaled by `size-adjust` to Iowan's x-height. A Mac never downloads it. If you
-design on a Mac, check the site somewhere else before believing the type.
-
-Posts are set in the serif. This file, the comments and the editor all said they
-were already, and the stylesheet never did it.
-
-Departure Mono is drawn on an 11-unit grid, so whole pixels are necessary and not
-sufficient. 11px and 22px are exact; 12 and 13 smear at one device pixel per CSS
-pixel. Labels are 11, section titles and years are 22, where the face's own pixel
-is the clouds' two-pixel cell. The masthead stays at 13 where the display is dense
-enough to carry it and drops to 11 where it is not. Code is the known exception:
-11 is too small to read a listing at, so it is 13 everywhere, inline and in
-blocks.
+Code colours are Vitesse with the lightness limited, since on this paper its
+comments were 1.8:1. They live in writing.css and again in admin.css.

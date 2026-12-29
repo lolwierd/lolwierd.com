@@ -1,4 +1,4 @@
-import { isNight, effects, budget, motionMedia, isCoarse } from "./sky-shared.js";
+import { isNight, effects, budget, motionMedia } from "./sky-shared.js";
 
 (function () {
   "use strict";
@@ -29,9 +29,6 @@ import { isNight, effects, budget, motionMedia, isCoarse } from "./sky-shared.js
     ["↑↑↓↓←→←→ba", "a whole day in thirty seconds"],
     ["?", "this list"]
   ];
-
-  var POINTER_NOTE =
-    "the light and lunar phase follow vadodara. the scene leaves room for the writing.";
 
   var toast = null;
   var toastTimer = 0;
@@ -78,7 +75,6 @@ import { isNight, effects, budget, motionMedia, isCoarse } from "./sky-shared.js
       }).join("");
       sheet.innerHTML =
         '<p class="sky-sheet-label">type anywhere</p><dl>' + rows + "</dl>" +
-        '<p class="sky-sheet-note">' + POINTER_NOTE + "</p>" +
         '<p class="sky-sheet-foot">? or esc to close</p>';
       document.body.appendChild(sheet);
     }
@@ -261,9 +257,8 @@ import { isNight, effects, budget, motionMedia, isCoarse } from "./sky-shared.js
     var api = sky(); if (api && api.setClock) api.setClock(null);
   });
 
-  window.addEventListener("skyrunday", function () { markUsed(); runTheDay(); });
+  window.addEventListener("skyrunday", function () { runTheDay(); });
   window.addEventListener("skyrunmonth", function () {
-    markUsed();
     // Watching the phase change only means anything against a dark sky; in
     // daylight the moon is a pale disc and the month is invisible.
     if (!isNight()) {
@@ -405,29 +400,6 @@ import { isNight, effects, budget, motionMedia, isCoarse } from "./sky-shared.js
   var ORDER = Object.keys(WORDS).sort(function (a, b) { return b.length - a.length; });
   var LONGEST = ORDER[0].length;
 
-  // The eggs are worth finding but not worth advertising. If someone has been on
-  // the page a while and touched nothing, the toast mentions the key once, in
-  // its own quiet corner, and never again this session. It holds for eleven
-  // seconds because it is the only message here that asks for anything.
-  var nudged = false;
-
-  function markUsed() {
-    nudged = true;
-    try { window.sessionStorage.setItem("sky-nudged", "1"); } catch (error) {}
-  }
-
-  try { nudged = window.sessionStorage.getItem("sky-nudged") === "1"; } catch (error) {}
-
-  // Twelve seconds: long enough that the hero has been read and the nudge is not
-  // talking over it, short enough that most visitors are still here. Five felt
-  // like being interrupted mid-sentence.
-  window.setTimeout(function () {
-    // No nudge on touch: there is no keyboard to press ? on.
-    if (nudged || document.hidden || isCoarse()) return;
-    markUsed();
-    say("psst. the sky does tricks. press ?", 11000);
-  }, 12000);
-
   document.addEventListener("keydown", function (event) {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
 
@@ -440,7 +412,6 @@ import { isNight, effects, budget, motionMedia, isCoarse } from "./sky-shared.js
       return;
     }
     if (event.key === "?") {
-      markUsed();
       toggleSheet();
       return;
     }
@@ -471,7 +442,6 @@ import { isNight, effects, budget, motionMedia, isCoarse } from "./sky-shared.js
     buffer = (buffer + event.key.toLowerCase()).slice(-LONGEST);
     for (var i = 0; i < ORDER.length; i++) {
       if (buffer.endsWith(ORDER[i])) {
-        markUsed();
         WORDS[ORDER[i]]();
         buffer = "";
         return;

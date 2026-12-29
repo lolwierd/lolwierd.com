@@ -24,7 +24,7 @@
   gap: 0 var(--margin-gap);
   align-items: first baseline;
   padding-top: 1.75rem;
-  background: var(--rule-dots) 0 0 / 100% 1px no-repeat;
+  border-top: 1px solid var(--rule);
 }
 
 .entry-year + .entry-year { margin-top: clamp(3.25rem, 6vw, 5rem); }
@@ -174,128 +174,6 @@
   .writing-column > .post-body { width: 100%; }
 }
 
-/* A running head, in the sense a book means it: where you are, printed small in
-   the text face at the top of the page. Two facts, not one -- the piece, then
-   the section of it you are actually in -- so it tracks with the reading rather
-   than restating the title you just scrolled past. */
-.post-rail {
-  position: fixed;
-  top: 0;
-  right: 0;
-  left: 0;
-  z-index: 5;
-  margin: 0;
-  padding: 0.62rem var(--gutter) 0.58rem;
-  background: var(--page);
-  color: var(--ink-faint);
-  font: 400 0.86rem/1.45 var(--serif);
-  letter-spacing: -0.012em;
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  opacity: 0;
-  transform: translateY(-100%);
-  pointer-events: none;
-}
-
-/* The title is what gets centred, and the section hangs off its right edge
-   without taking part in the layout. If the section joined the line, every
-   change of heading would re-centre the whole thing and shove the title
-   sideways -- which is the kind of movement that reads as a glitch rather than
-   as an animation. */
-.post-rail-head {
-  position: relative;
-  display: inline-block;
-}
-
-.post-rail-title {
-  color: var(--ink-dim);
-}
-
-.post-rail-section {
-  position: absolute;
-  top: 0;
-  left: 100%;
-  white-space: nowrap;
-  opacity: 0;
-}
-
-/* The dot is the site's own separator, the one the masthead uses. */
-.post-rail-section::before {
-  content: "·";
-  margin: 0 0.45em;
-  color: var(--rule);
-}
-
-/* The section changes as you read, so the change is the thing to get right: the
-   old heading lifts out of the way and the new one comes up into its place,
-   quickly and only once. Out is faster than in, which is what stops a run of
-   headings during a fast scroll from feeling like a slot machine. */
-.post-rail-section[data-state="in"] {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.post-rail-section[data-state="out"] {
-  opacity: 0;
-  transform: translateY(-0.4em);
-}
-
-.post-rail-section[data-state="ready"] {
-  opacity: 0;
-  transform: translateY(0.4em);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .post-rail-section {
-    transition: opacity 150ms ease, transform 150ms ease;
-  }
-
-  .post-rail-section[data-state="in"] {
-    transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1),
-      transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-}
-
-.post-rail[data-visible] {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-/* The rule along its foot is how far through the piece you are, in the same
-   move the prose links make: a printed rule taking ink. */
-.post-rail-spine {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 1px;
-  background: var(--rule);
-}
-
-.post-rail-spine::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--accent);
-  transform: scaleX(var(--rail-progress, 0));
-  transform-origin: 0 50%;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .post-rail {
-    transition: opacity 220ms ease, transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-}
-
-/* Two facts do not fit across a phone. The piece wins: the section is a
-   refinement, and the headings are a few lines away in any case. */
-@media (max-width: 620px) {
-  .post-rail { font-size: 0.8rem; }
-  .post-rail-section { display: none; }
-}
-
 .post-header {
   padding-bottom: clamp(1.5rem, 2.5vw, 2rem);
   border-bottom: 1px solid var(--rule);
@@ -410,18 +288,6 @@
   }
 }
 
-/* Leaving the site is worth saying, once, in the small mono. */
-.post-body a[href^="http"]::after {
-  content: "↗";
-  margin-left: 0.28em;
-  font-family: var(--mono);
-  font-size: 0.72em;
-  vertical-align: 0.08em;
-  color: var(--ink-faint);
-}
-
-.post-body a[href^="http"]:hover::after { color: var(--accent); }
-
 .post-body h2,
 .post-body h3 {
   /* Named, because the section mark has to hang at the same height as the words
@@ -429,8 +295,7 @@
   --head-pad: clamp(1rem, 1.8vw, 1.5rem);
   position: relative;
   padding-top: var(--head-pad);
-  /* Arriving at a section should not park it under the running head. */
-  scroll-margin-top: 4.25rem;
+  scroll-margin-top: 1.5rem;
   color: var(--ink-strong);
   font-family: var(--serif);
   font-weight: 400;
@@ -716,7 +581,6 @@
   line-height: 1.6;
 }
 
-.post-footer p { margin: 0; }
 .post-footer a { color: var(--ink-dim); }
 .post-footer a:hover { color: var(--accent); }
 

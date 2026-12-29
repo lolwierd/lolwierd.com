@@ -13,12 +13,11 @@ import "../styles/home.css";
       <SiteHeader />
 
       <div class="hero-copy">
-        <h1>i build systems<br />from the <em>machine</em> up.</h1>
+        <h1>i build systems<br />from the machine up.</h1>
         <p>
-          i work on CI runners at <span class="hero-where">WarpBuild</span>. before that,
+          i work on CI runners at <a class="hero-where" href="https://www.warpbuild.com" target="_blank" rel="noreferrer">WarpBuild</a>. before that,
           i spent three years building Excloud’s public cloud, from QEMU/KVM and storage to customer APIs.
         </p>
-        <a class="hero-action" href="#work">selected work<span aria-hidden="true">↓</span></a>
       </div>
     </div>
     <button class="watch-sky" data-watch-sky>
@@ -42,7 +41,7 @@ import "../styles/home.css";
           </header>
 
           <div class="spread-body">
-            <p class="lede">working on the infrastructure behind WarpBuild’s CI runners.</p>
+            <p class="summary">working on the infrastructure behind WarpBuild’s CI runners.</p>
           </div>
         </article>
 
@@ -55,137 +54,73 @@ import "../styles/home.css";
           </header>
 
           <div class="spread-body">
-            <p class="lede">
+            <p class="summary">
               i joined for a frontend role and ended up working on Firecracker a couple of days
               later. i stayed for three years, working on compute, storage, managed Kubernetes,
               and the APIs and tools customers used.
             </p>
 
-            <!-- Printed as what they are: every figure is its own count of dots, at the
-                 cell the sky is dithered in. cols x rows has to equal the number. -->
-            <figure class="tally">
-              <figcaption>when i left, aug 2026. one dot each.</figcaption>
-              <ul>
-                <li>
-                  <span class="dots" style="--cols: 100; --rows: 40" aria-hidden="true"></span>
-                  <strong>4,000+</strong> <span>accounts</span>
-                </li>
-                <li class="tally-live">
-                  <span class="dots" style="--cols: 20; --rows: 19" aria-hidden="true"></span>
-                  <strong>380</strong> <span>active VMs</span>
-                </li>
-                <li>
-                  <span class="dots" style="--cols: 14; --rows: 10" aria-hidden="true"></span>
-                  <strong>140</strong> <span>managed Postgres clusters</span>
-                </li>
-                <li>
-                  <span class="dots" style="--cols: 5; --rows: 4" aria-hidden="true"></span>
-                  <strong>20+</strong> <span>internal services</span>
-                </li>
-              </ul>
-            </figure>
+            <p class="summary">
+              when i left in aug 2026, it had 4,000+ accounts, 380 active VMs, 140 managed Postgres
+              clusters and 20+ internal services.
+            </p>
 
-            <dl class="work-notes">
-              <div>
-                <dt>compute</dt>
-                <dd>
-                  the Go control plane for QEMU/KVM: VM lifecycle APIs, rescue boot, volume attach
-                  and cleanup, subnet operations, bare-metal host setup, and reconciliation after failed
-                  transitions.
-                </dd>
-              </div>
-              <div>
-                <dt>block storage</dt>
-                <dd>
-                  a storage engine using SPDK and NVMe-oF, connected to QEMU guests through VFIO-user.
-                  a reconciler compares live bdev, lvol and RAID state with the database and recovers
-                  from crashes during provisioning.
-                </dd>
-              </div>
-              <div>
-                <dt>kubernetes</dt>
-                <dd>
-                  managed Kubernetes: control-plane and worker bootstrap, OIDC and JWKS,
-                  short-lived join credentials, Cilium and CoreDNS, a CSI driver with attach, mount,
-                  resize and failover, and a Karpenter cloud provider.
-                </dd>
-              </div>
-            </dl>
+            <ul class="did">
+              <li>
+                the Go control plane for QEMU/KVM: VM lifecycle APIs, rescue boot, volume attach
+                and cleanup, subnet operations, bare-metal host setup, and reconciliation after failed
+                transitions.
+              </li>
+              <li>
+                a storage engine using SPDK and NVMe-oF, connected to QEMU guests through VFIO-user.
+                a reconciler compares live bdev, lvol and RAID state with the database and recovers
+                from crashes during provisioning.
+              </li>
+              <li>
+                managed Kubernetes: control-plane and worker bootstrap, OIDC and JWKS,
+                short-lived join credentials, Cilium and CoreDNS, a CSI driver with attach, mount,
+                resize and failover, and a Karpenter cloud provider.
+              </li>
+            </ul>
 
             <details class="more-work">
               <summary>networking, live migration and 5 more</summary>
-              <dl class="work-notes">
-                <div>
-                  <dt>identity / objects</dt>
-                  <dd>
-                    identity and account services: IMDS tokens, Valkey-backed caching, IAM
-                    authorization, encrypted secrets. also the S3-compatible object storage API with
-                    multipart uploads, presigned URLs and SigV4 checksums.
-                  </dd>
-                </div>
-                <div>
-                  <dt>managed data</dt>
-                  <dd>
-                    managed Postgres and Kafka/Streams, using the compute and DNS services to provision
-                    nodes, replicas and brokers. this also covered topics, users and ACLs.
-                  </dd>
-                </div>
-                <div>
-                  <dt>networking</dt>
-                  <dd>
-                    an AF_PACKET ARP/NDP proxy with BPF filtering, VLAN handling, rate limits, GARP and
-                    IPv6 DAD, plus authoritative DNS with AXFR, IXFR, TSIG and weighted records.
-                  </dd>
-                </div>
-                <div>
-                  <dt>shared libraries</dt>
-                  <dd>
-                    Go libraries used by every service on the platform: an HTTP framework that generates
-                    OpenAPI 3.1 from Go types using reflection, shared error and domain types, and
-                    OpenTelemetry middleware.
-                  </dd>
-                </div>
-                <div>
-                  <dt>developer tools</dt>
-                  <dd>
-                    code generation from the OpenAPI 3.1 specs of eight services, producing an SDK,
-                    a CLI with 20 command groups, and a Terraform provider with 30 resources and
-                    13 data sources.
-                  </dd>
-                </div>
-                <div>
-                  <dt>console / delivery</dt>
-                  <dd>
-                    the Next.js console for compute, buckets, Streams, secrets, billing and security
-                    groups, with an authenticated instance terminal using Xterm and WebSockets. i also
-                    worked on ephemeral CI runners using Firecracker on our own hardware, usage-based
-                    billing, and the docs site.
-                  </dd>
-                </div>
-                <div>
-                  <dt>live migration</dt>
-                  <dd>
-                    i rebuilt the disk migration tool with resumable sender and receiver sessions,
-                    checkpointing, pinned per-session TLS, heartbeats and idempotent thaw recovery.
-                  </dd>
-                </div>
-              </dl>
+              <ul class="did">
+                <li>
+                  identity and account services: IMDS tokens, Valkey-backed caching, IAM
+                  authorization, encrypted secrets. also the S3-compatible object storage API with
+                  multipart uploads, presigned URLs and SigV4 checksums.
+                </li>
+                <li>
+                  managed Postgres and Kafka/Streams, using the compute and DNS services to provision
+                  nodes, replicas and brokers. this also covered topics, users and ACLs.
+                </li>
+                <li>
+                  an AF_PACKET ARP/NDP proxy with BPF filtering, VLAN handling, rate limits, GARP and
+                  IPv6 DAD, plus authoritative DNS with AXFR, IXFR, TSIG and weighted records.
+                </li>
+                <li>
+                  Go libraries used by every service on the platform: an HTTP framework that generates
+                  OpenAPI 3.1 from Go types using reflection, shared error and domain types, and
+                  OpenTelemetry middleware.
+                </li>
+                <li>
+                  code generation from the OpenAPI 3.1 specs of eight services, producing an SDK,
+                  a CLI with 20 command groups, and a Terraform provider with 30 resources and
+                  13 data sources.
+                </li>
+                <li>
+                  the Next.js console for compute, buckets, Streams, secrets, billing and security
+                  groups, with an authenticated instance terminal using Xterm and WebSockets. i also
+                  worked on ephemeral CI runners using Firecracker on our own hardware, usage-based
+                  billing, and the docs site.
+                </li>
+                <li>
+                  i rebuilt the disk migration tool with resumable sender and receiver sessions,
+                  checkpointing, pinned per-session TLS, heartbeats and idempotent thaw recovery.
+                </li>
+              </ul>
             </details>
-
-            <dl class="work-notes">
-              <div>
-                <dt>stack</dt>
-                <dd class="stack">
-                  <span>Go</span><span>C</span><span>TypeScript</span><span>Swift</span><span>Python</span>
-                  <span>Kubernetes</span><span>QEMU/KVM</span><span>Firecracker</span><span>SPDK</span>
-                  <span>NVMe-oF</span><span>VFIO-user</span><span>CSI</span><span>Karpenter</span>
-                  <span>Linux</span><span>PostgreSQL</span><span>Valkey</span><span>ClickHouse</span>
-                  <span>Kafka</span><span>OpenTelemetry</span><span>OpenAPI 3.1</span><span>Terraform</span>
-                  <span>Next.js</span><span>React</span><span>Electron</span><span>DNS</span>
-                  <span>HTTP/2</span><span>TLS</span>
-                </dd>
-              </div>
-            </dl>
           </div>
         </article>
       </section>
@@ -196,7 +131,6 @@ import "../styles/home.css";
         <article class="spread">
           <header class="spread-margin">
             <h3><a class="print-link" href="https://github.com/excloud-dev/dbconsole" rel="noreferrer">DBConsole</a></h3>
-            <p class="tags"><span>electron</span><span>postgres</span></p>
           </header>
 
           <div class="spread-body">
@@ -211,7 +145,6 @@ import "../styles/home.css";
         <article class="spread">
           <header class="spread-margin">
             <h3><a class="print-link" href="https://github.com/lolwierd/cb-manager" rel="noreferrer">CBManager</a></h3>
-            <p class="tags"><span>swift</span><span>appkit</span><span>sqlite</span><span>vision</span></p>
           </header>
 
           <div class="spread-body">
@@ -219,17 +152,13 @@ import "../styles/home.css";
               a native macOS clipboard manager. search your history, paste an item back into the app
               you're using, or extract text from a copied image. history is stored locally in SQLite.
             </p>
-            <figure class="plate">
-              <a href="/assets/cbmanager.webp" aria-label="View CBManager screenshot at full size"><img src="/assets/cbmanager.webp" width="1400" height="909" loading="lazy" alt="CBManager: clipboard history on the left and a preview of the selected item on the right." /></a>
-              <figcaption>CBManager · clipboard history and item preview</figcaption>
-            </figure>
+            <a class="shot" href="/assets/cbmanager.webp" aria-label="View CBManager screenshot at full size"><img src="/assets/cbmanager.webp" width="1400" height="909" loading="lazy" alt="CBManager: clipboard history on the left and a preview of the selected item on the right." /></a>
           </div>
         </article>
 
         <article class="spread">
           <header class="spread-margin">
             <h3><a class="print-link" href="https://github.com/lolwierd/rig" rel="noreferrer">Rig</a></h3>
-            <p class="tags"><span>react</span><span>fastify</span><span>websockets</span></p>
           </header>
 
           <div class="spread-body">
@@ -243,7 +172,6 @@ import "../styles/home.css";
         <article class="spread">
           <header class="spread-margin">
             <h3><a class="print-link" href="https://github.com/lolwierd/tachyon" rel="noreferrer">Tachyon</a></h3>
-            <p class="tags"><span>pwa</span><span>offline-first</span></p>
           </header>
 
           <div class="spread-body">
@@ -254,12 +182,14 @@ import "../styles/home.css";
           </div>
         </article>
 
-        <p class="project-note">
-          <span>more projects, experiments, and unfinished stuff are on <a class="print-link" href="https://github.com/lolwierd" rel="noreferrer">GitHub</a>.</span>
-        </p>
+        <div class="spread-rest">
+          <p class="summary">
+            more projects, experiments, and unfinished stuff are on <a class="print-link" href="https://github.com/lolwierd" rel="noreferrer">GitHub</a>.
+          </p>
+        </div>
       </section>
 
-      <SiteFooter includeJumps id="contact" />
+      <SiteFooter address id="contact" />
     </div>
   </main>
 

@@ -1,16 +1,12 @@
-// The two fields in ink-fields.js, printed by the graphics card.
+// The edge in ink-fields.js, printed by the graphics card.
 //
-// They used to be printed a dot at a time in the page's own thread, which could only
-// be afforded fifteen times a second, and fifteen times a second is visible: the
-// specks hopped, and it was all competing with the scroll it was sitting under. Here
-// a frame costs the page a handful of numbers.
+// Printed a dot at a time in the page's own thread it managed fifteen frames a second
+// and competed with the scroll it was sitting under. Here a frame costs the page a
+// handful of numbers.
 //
 // Without a real graphics card nothing here starts, and the still tile stays.
 
-import {
-  EDGE_HEIGHT, EDGE_REACH, EDGE_TILE, EVENING_HEIGHT, EVENING_WIDTH, NOISE,
-  bank, blueLevel, body, eveningThreshold, front, horizon
-} from "./ink-fields.js";
+import { EDGE_HEIGHT, EDGE_REACH, EDGE_TILE, NOISE, blueLevel, front } from "./ink-fields.js";
 
 const QUAD = "attribute vec2 at; void main() { gl_Position = vec4(at, 0.0, 1.0); }";
 
@@ -58,27 +54,6 @@ void main() {
   fragment: "precision mediump float; uniform vec4 ink; void main() { gl_FragColor = ink; }"
 };
 
-const EVENING = `
-precision highp float;
-uniform vec2 size;
-uniform vec4 ink;
-uniform float horizon[${horizon.list.length}], bank[${bank.list.length}], body[${body.list.length}];
-uniform sampler2D noise;
-void main() {
-  float x = mod(gl_FragCoord.x - 0.5, ${EVENING_WIDTH.toFixed(1)});
-  float y = size.y - gl_FragCoord.y - 0.5;
-  float at = (y + 0.5) / ${EVENING_HEIGHT.toFixed(1)};
-  float turn = x / ${EVENING_WIDTH.toFixed(1)} * 6.283185307;
-  float low = (${sum(horizon, "horizon")}) * 0.07;
-  float middle = 0.42 - (${sum(bank, "bank")}) * 0.05;
-  float weight = 0.13 * clamp(1.0 + 0.75 * (${sum(body, "body")}), 0.1, 2.2);
-  float sky = pow(clamp((at + low * (1.0 - at) - 0.1) / 0.9, 0.0, 1.0), 1.25) * 0.62;
-  float away = (at - middle) / 0.09;
-  float tone = min(0.72, sky + weight * exp(-away * away));
-  float threshold = floor(texture2D(noise, (vec2(x, y) + 0.5) / ${NOISE.toFixed(1)}).r * 255.0 + 0.5);
-  gl_FragColor = tone * 255.0 > threshold ? ink : vec4(0.0);
-}`;
-
 export function edgePrinter(canvas, printing) {
   const gl = open(canvas);
   const plate = gl && program(gl, QUAD, EDGE);
@@ -108,25 +83,6 @@ export function edgePrinter(canvas, printing) {
     gl.bindBuffer(gl.ARRAY_BUFFER, loose);
     gl.bufferData(gl.ARRAY_BUFFER, grains, gl.DYNAMIC_DRAW);
     draw(gl, specks, loose, gl.POINTS, count);
-  };
-}
-
-export function eveningPrinter(canvas) {
-  const gl = open(canvas);
-  const plate = gl && program(gl, QUAD, EVENING);
-  if (!plate) return null;
-  const quad = buffer(gl, new Float32Array([-1, -1, 3, -1, -1, 3]));
-  texture(gl, eveningThreshold);
-
-  return ({ seconds, ink }) => {
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.useProgram(plate.id);
-    gl.uniform2f(plate.at("size"), canvas.width, canvas.height);
-    gl.uniform4fv(plate.at("ink"), ink);
-    gl.uniform1fv(plate.at("horizon"), phases(horizon, seconds));
-    gl.uniform1fv(plate.at("bank"), phases(bank, seconds));
-    gl.uniform1fv(plate.at("body"), phases(body, seconds));
-    draw(gl, plate, quad, gl.TRIANGLES, 3);
   };
 }
 

@@ -2,7 +2,7 @@
 import { render } from "astro:content";
 import PageLayout from "../../layouts/PageLayout.astro";
 import "../../styles/writing.css";
-import { formatDate, getPosts, isoDate, postUrl, readingTime } from "../../lib/writing.js";
+import { formatDate, getPosts, isoDate, postUrl } from "../../lib/writing.js";
 
 export async function getStaticPaths() {
   const posts = await getPosts();
@@ -19,29 +19,18 @@ export async function getStaticPaths() {
 
 const { post, newer, older } = Astro.props;
 const { Content } = await render(post);
-const minutes = readingTime(post.body);
 ---
 
 <PageLayout title={`${post.data.title} · Ayaan Retiwala`} description={post.data.summary}>
-  <aside class="post-rail" data-post-rail aria-hidden="true">
-    <span class="post-rail-head">
-      <span class="post-rail-title">{post.data.title}</span>
-      <span class="post-rail-section" data-rail-section></span>
-    </span>
-    <span class="post-rail-spine"></span>
-  </aside>
-
   <article class="writing-column" data-post-slug={post.id}>
     <header class="post-header">
     <h1 style={`view-transition-name: post-${post.id}`}>{post.data.title}</h1>
     <p class="post-summary">{post.data.summary}</p>
     <p class="post-meta">
       <time datetime={isoDate(post.data.date)}>{formatDate(post.data.date)}</time>
-      <span>{minutes} min</span>
       {post.data.updated && (
         <span>updated {formatDate(post.data.updated)}</span>
       )}
-      {post.data.tags.length > 0 && <span>{post.data.tags.join(" · ")}</span>}
       {post.data.draft && <span class="draft">draft</span>}
       <a class="owner-edit" href={`/admin#${post.id}`}>edit</a>
     </p>
@@ -52,7 +41,6 @@ const minutes = readingTime(post.body);
     </div>
 
     <footer class="post-footer">
-      <p>ayaan retiwala · vadodara</p>
       <nav aria-label="More writing">
         {older && <a href={postUrl(older)}>← {older.data.title}</a>}
         {newer && <a href={postUrl(newer)}>{newer.data.title} →</a>}
@@ -62,7 +50,6 @@ const minutes = readingTime(post.body);
   </article>
 
   <script>
-    import "../../scripts/post-rail.js";
     import "../../scripts/post-media.js";
   </script>
 </PageLayout>
