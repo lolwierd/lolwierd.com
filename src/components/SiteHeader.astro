@@ -9,7 +9,11 @@ const writingActive = Astro.url.pathname.startsWith("/writing");
 ---
 <div class="topbar">
   <p class="site-name">
-    <a href="/">ayaan retiwala <span class="site-role">· platform engineer</span></a>
+    <a href="/">
+      <svg class="site-mark" width="22" height="22" viewBox="0 0 16 16" aria-hidden="true">
+        <use href="/favicon.svg?v=3#mark" />
+      </svg>ayaan retiwala <span class="site-role">· member of technical staff</span>
+    </a>
   </p>
   <nav class="hero-nav" data-nav-dock aria-label="Site">
     <a href="/#work">work</a>

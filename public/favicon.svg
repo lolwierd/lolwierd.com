@@ -1,5 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="A sun over a mountain ridge">
-  <rect width="64" height="64" rx="13" fill="#eee9df"/>
-  <circle cx="44" cy="20" r="10" fill="#9d4429"/>
-  <path d="M0 64V45l15-16 13 16 9-9 15 17 12-8v19Z" fill="#2b3038"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" role="img" aria-label="Ayaan Retiwala">
+  <style>
+    :root { color: #212930; }
+    @media (prefers-color-scheme: dark) {
+      :root { color: #f3ead9; }
+    }
+  </style>
+  <g id="mark" fill="currentColor">
+    <path d="M0 15 6.5 2H10L3.5 15ZM6.5 12 10.75 3.5 16 15H12L10.75 12Z"/>
+  </g>
 </svg>
