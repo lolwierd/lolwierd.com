@@ -1,3 +1,6 @@
+// The comets. Each leaves from one of sky-v3's stars, which this layer also makes twinkle
+// and hides once a comet has used it.
+
 import {
   clamp,
   smoothstep,
@@ -41,15 +44,9 @@ import {
     headRadius: 0
   };
 
-
-
-
-
   function randomBetween(min, max) {
     return min + Math.random() * (max - min);
   }
-
-
 
   function ensureCanvas() {
     if (canvas) return;
@@ -69,8 +66,7 @@ import {
     ctx = canvas.getContext("2d", { alpha: true });
   }
 
-  // Reproduce the base renderer's deterministic star seats so a comet can
-  // genuinely depart from a star already visible in the sky.
+  // The same seats as sky-v3, so a comet leaves from a star that is already there.
   function seedStars() {
     stars = [];
     if (!state || !state.dark) return;
@@ -109,11 +105,11 @@ import {
       var magnitude = bright ? 0.90 + hash(seed++) * 0.10 : 0.38 + hash(seed++) * 0.50;
       var period = 1700 + hash(seed++) * 6800;
       var phase = hash(seed++) * Math.PI * 2;
-      hash(seed++); // breathe period
-      hash(seed++); // breathe offset
-      hash(seed++); // vanish period
-      hash(seed++); // vanish offset
-      hash(seed++); // sparkle
+      hash(seed++);
+      hash(seed++);
+      hash(seed++);
+      hash(seed++);
+      hash(seed++);
 
       seats.push({
         x: x,
@@ -143,11 +139,7 @@ import {
   function maskSpentStars(now) {
     if (!state.dark) return;
 
-    // This paints the page's night colour over stars a comet has consumed. It is
-    // invisible against a genuinely dark sky and obvious against a lit one: with
-    // twilight still painted overhead it showed up as black boxes where the
-    // stars had been. If the sky is not dark yet, the stars are not visible to
-    // need hiding.
+    // This paints night over the star. On a sky still lit by twilight that is a black box.
     var veil = typeof state.veil === "number" ? state.veil : 0;
     if (veil > 0.04) return;
 
@@ -173,9 +165,7 @@ import {
   }
 
   function drawRidgeClean() {
-    // This mask exists to keep the night sky clean along the ridge. While
-    // twilight is still painted over the scene the sky there is bright, and the
-    // mask read as a heavy black outline traced along the mountains.
+    // Over twilight this would be a black outline along the ridge.
     var veil = typeof state.veil === "number" ? state.veil : 0;
     if (veil > 0.04) return;
 
@@ -299,15 +289,13 @@ import {
 
     if (!best) return null;
 
-    // Continue far enough past the collision that the tail follows the head
-    // behind the ridge or completely out of the viewport instead of fading out.
+    // Past the collision, so the tail follows the head behind the ridge.
     var followThrough = tail * (best.kind === "mountain" ? 0.92 : 1.05);
     best.distance = best.collision + followThrough;
     return best;
   }
 
   function scheduleNext(now, first) {
-    // Random periodic appearances: no fixed cadence and no deterministic seed.
     comet.next = now + (first ? randomBetween(12000, 42000) : randomBetween(85000, 260000));
   }
 
@@ -329,9 +317,7 @@ import {
     }
 
     var mobile = state.cssWidth < 768;
-    // 50-70 px/s was a crawl the eye read as a static hairline; 240-330 darted
-    // past before you could look up. This lands a crossing at roughly 7-9
-    // seconds: slow enough to follow, fast enough to register as motion.
+    // Pixels a second. A crossing takes seven to nine seconds.
     var speed = randomBetween(mobile ? 75 : 105, mobile ? 105 : 145) * state.dpr;
 
     comet.active = true;
@@ -405,7 +391,6 @@ import {
 
     ctx.fillStyle = "#eee6d8";
 
-    // Pixel-dithered round coma: no solid 2x2/4x4 square nucleus.
     for (var py = minY; py <= maxY; py++) {
       for (var px = minX; px <= maxX; px++) {
         if (!skyPixel(px, py, 0)) continue;
@@ -414,7 +399,7 @@ import {
         var radial = Math.sqrt(ox * ox + oy * oy);
         if (radial > 1.18) continue;
 
-        // Slightly stretch the coma backward along the trajectory.
+        // Stretched back along the path.
         var behind = -(ox * comet.dx + oy * comet.dy);
         var envelope = clamp(1 - radial, 0, 1) + clamp(behind, 0, 0.7) * 0.16;
         var keep = 0.18 + envelope * 0.92;
@@ -425,7 +410,6 @@ import {
       }
     }
 
-    // Tiny bright central point, still one physical pixel rather than a block.
     if (skyPixel(x, y, 0)) {
       ctx.globalAlpha = 0.98 * fade;
       ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
@@ -450,8 +434,7 @@ import {
     }
     if (progress < 0) return;
 
-    // It does not fade in the middle of the trip. Visibility ends naturally as
-    // the head/tail cross the skyline or viewport; only the first few frames ease in.
+    // Only the start fades. It ends by passing behind the ridge or out of the frame.
     var fade = smoothstep(0, 0.025, progress);
     var travelled = comet.distance * progress;
     var x = comet.x0 + comet.dx * travelled;
@@ -478,7 +461,7 @@ import {
       ctx.globalAlpha = clamp(alpha, 0, 0.88);
       ctx.fillRect(tx, ty, 1, 1);
 
-      // A modestly wider inner tail so it reads on phones without becoming a beam.
+      // Wider near the head, so that it shows on a phone.
       if (t < 0.24 && distance % Math.max(1, Math.round(dpr)) === 0) {
         var sideAlpha = alpha * (0.30 - t * 0.75);
         if (sideAlpha > 0.018) {
@@ -511,13 +494,7 @@ import {
   function draw(now) {
     if (!ctx || !state) return;
 
-    // state is a snapshot taken in build(), and build() only re-runs on a resize
-    // or a phase flip -- so the veil in it was frozen at whatever it happened to
-    // be then. Both masks below are gated on the veil, and with a stale one they
-    // painted the page's night colour along the ridge while the sky above it was
-    // still lit: a dark border traced around the mountain. The geometry in the
-    // snapshot is genuinely static; only these two move, so only these two are
-    // re-read.
+    // Everything else in the snapshot holds until the next build.
     var live = baseState();
     if (live) {
       state.veil = live.veil;

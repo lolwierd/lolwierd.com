@@ -1,3 +1,5 @@
+// Dots on the range itself: glints on the snow, and shadow shifting in the valleys.
+
 import {
   clamp,
   smoothstep as smooth,
@@ -19,7 +21,6 @@ import {
   var FIXED_TIME = 1400;
   var FRAME_MS = 1000 / 30;
 
-  // Keep the summit weather in the same print language as the terrain.
   var BAYER_8 = [
      0, 32,  8, 40,  2, 34, 10, 42,
     48, 16, 56, 24, 50, 18, 58, 26,
@@ -37,9 +38,7 @@ import {
   var ridge = null;
   var luminance = null;
 
-  // Glacial snow crystal glints inside sunlit snow faces
   var snowCrystals = [];
-  // Shadow couloir breathing dots in deep rock valleys
   var shadowDots = [];
 
   var mouse = { x: -1000, y: -1000, vx: 0, vy: 0, speed: 0, lastX: 0, lastY: 0, lastT: 0 };
@@ -76,7 +75,7 @@ import {
     return BAYER_8[py * 8 + px] / 64.0;
   }
 
-  /* A slow interference field keeps the dots from moving as one sheet. */
+  // Interfering waves, 0 to 1, so the dots do not change as one sheet.
   function ditherWave(x, y, time, freq, speed, seed) {
     var u = x * freq + ((seed & 255) * 0.031);
     var v = y * freq + (((seed >> 8) & 255) * 0.047);
@@ -86,10 +85,8 @@ import {
     var w2 = Math.cos(v * 1.8 - t * 0.23 + Math.sin(u * 1.4 + t * 0.16));
     var w3 = Math.sin((u + v) * 1.1 + t * 0.35);
 
-    return (w1 * 0.45 + w2 * 0.40 + w3 * 0.15) * 0.5 + 0.5; // [0, 1] range
+    return (w1 * 0.45 + w2 * 0.40 + w3 * 0.15) * 0.5 + 0.5;
   }
-
-
 
   function ensureCanvas() {
     if (canvas) return;
@@ -107,7 +104,6 @@ import {
     ctx = canvas.getContext("2d", { alpha: true });
   }
 
-  /* Snow glints stay inside bright faces, never in the sky. */
   function seedSnowCrystals() {
     snowCrystals = [];
     if (!ridge || !luminance) return;
@@ -118,20 +114,17 @@ import {
     for (var y = 0; y < height; y += step) {
       for (var x = 0; x < width; x += step) {
         var ridgeY = ridge[x];
-        // Strictly inside the terrain, safely below the skyline boundary
         if (y < ridgeY + 3 * dpr) continue;
 
         var idx = y * width + x;
         var lum = luminance[idx];
 
-        // Snow faces have high luminance in the source photograph
         if (lum < 135) continue;
 
         var snowWeight = smooth(135, 250, lum);
         var cellX = Math.floor(x / step);
         var cellY = Math.floor(y / step);
 
-        // Sparse crystalline distribution
         if (hash2(cellX, cellY, seed) > 0.04 + snowWeight * 0.22) continue;
 
         snowCrystals.push({
@@ -147,9 +140,6 @@ import {
     }
   }
 
-  /* ─── Diurnal Shadow Couloir Breathing (Inside Rock Valleys) ───────
-     Strictly located inside dark shadow couloirs (y >= ridge[x] + 2*dpr).
-     ──────────────────────────────────────────────────────────────── */
   function seedShadowCouloirs() {
     shadowDots = [];
     if (!ridge || !luminance) return;
@@ -165,7 +155,6 @@ import {
         var idx = y * width + x;
         var lum = luminance[idx];
 
-        // Shadow couloirs have mid-to-dark luminance in the source photo
         if (lum > 115) continue;
 
         var shadowWeight = smooth(115, 20, lum);
@@ -185,16 +174,12 @@ import {
     }
   }
 
-  /* ─── build ─────────────────────────────────────────────────────── */
   function build() {
     var next = baseState();
     if (!next || !next.skyline || !next.luminance) {
       if (tries++ < 80) setTimeout(build, 80);
       return;
     }
-    // The stage measures a pixel wide for a frame while the browser restores a
-    // hidden pane. Building against that stretches one column of snow across the
-    // whole frame as bands, so wait for a real one instead.
     if (next.width < 8 || next.height < 8) {
       if (tries++ < 80) setTimeout(build, 80);
       return;
@@ -219,8 +204,6 @@ import {
     last = 0;
   }
 
-  /* ─── draw ──────────────────────────────────────────────────────── */
-
   function drawSnowCrystals(now) {
     if (!snowCrystals.length) return;
 
@@ -233,17 +216,14 @@ import {
     for (var i = 0; i < snowCrystals.length; i++) {
       var dot = snowCrystals[i];
 
-      // Mouse proximity creates a bright crystal glint
       var mdist = Math.hypot(dot.x - mouse.x, dot.y - mouse.y);
       var cursorGlint = mdist < 140 * dpr ? (1 - mdist / (140 * dpr)) * mouse.speed * 0.60 : 0;
 
-      // Slow interference keeps neighbouring snow crystals from flashing together.
       var wave = ditherWave(dot.x, dot.y, t * dot.sparkleSpeed, 0.004, 1.0, 50501);
       var sparkle = 0.5 + 0.5 * Math.sin(dot.phase + t * 2.2 * dot.sparkleSpeed);
 
       var intensity = dot.weight * (0.20 + wave * 0.50 + sparkle * 0.30 + cursorGlint);
 
-      // Bayer 8x8 threshold gating
       if (intensity < dot.bayerCut * (state.dark ? 0.60 : 0.55)) continue;
 
       var alpha = (state.dark ? 0.28 : 0.22) * dot.weight * smooth(0.10, 0.70, intensity) + cursorGlint * 0.35;
@@ -287,8 +267,6 @@ import {
     ctx.globalAlpha = 1;
   }
 
-  /* ─── loop ──────────────────────────────────────────────────────── */
-
   function tick(now) {
     if (!visible || reduced) return;
     if (last && now - last < FRAME_MS) return;
@@ -298,7 +276,7 @@ import {
 
   onFrame(tick);
   window.addEventListener("skyphasechange", build);
-  // sky-v3 relayouts for more than a window resize, and announces each one.
+  // sky-v3 also lays out without a window resize.
   window.addEventListener("skylayout", build);
   listen(motionMedia, function (event) {
     reduced = event.matches;

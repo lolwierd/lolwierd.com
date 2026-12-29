@@ -1,3 +1,6 @@
+// The mountain, its loose edge, the lamps in the valley, and the night sky behind it.
+// Owns the scene's geometry and its hour, and publishes both on window.__portfolioSky.
+
 import * as SunCalc from "suncalc";
 import {
   clamp,
@@ -38,13 +41,8 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
   var buffer = document.createElement("canvas");
   var bufferCtx = buffer.getContext("2d", { willReadFrequently: true });
 
-
-
-  // Full-resolution colour JPEG on purpose. The plate is dithered to a few inks, so it
-  // looks like it should compress hard -- it does not. Measured alternatives:
-  // 2000px AVIF (306KB) rendered the terrain almost black, exact Rec.709 greyscale
-  // at 3000px only reached 1.34MB and softened the dither. The photograph is the
-  // site, so it ships whole and is preloaded instead.
+  // Full size and in colour on purpose. As a 2000px AVIF the terrain prints almost black,
+  // and greyscale only saves a little and softens the dither.
   var SOURCE = "/assets/annapurna-circuit.jpg";
   var SKYLINE_SOURCE = "/assets/annapurna-skyline.json?v=20261229b";
   var MAX_DPR = 2;
@@ -52,28 +50,21 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
   var VADODARA = { latitude: 22.3072, longitude: 73.1812 };
   var CELESTIAL_REFRESH_MS = 60000;
 
-
-  // Defined in sky-shared: the interior pages print the same ink from the same
-  // photograph, and there can only be one description of what that looks like.
   var THEMES = SKY_THEMES;
 
   var skylineData = null;
   var state = null;
   var terrainImage = null;
 
-  // The terrain is baked into an offscreen canvas once per layout and blitted
-  // each frame. It used to be re-uploaded with putImageData on every frame --
-  // 20MB at 2x, twenty-four times a second -- which is the single most expensive
-  // thing the page did, and which Safari handles far worse than Chrome.
+  // Baked once per layout and drawn each frame: putImageData every frame is far slower.
   var terrainCanvas = null;
   var terrainShape = null;
   var terrainLight = 1;
   var terrainInk = [];
   var terrainFlickerAlpha = [];
 
-  // Mid-tone terrain cells, the only ones whose dither decision can realistically
-  // flip. Re-deciding these against a noise-nudged threshold each frame is what
-  // makes the whole mountain breathe rather than just the sun.
+  // The dots close enough to a boundary between inks to flip. Only these change from
+  // frame to frame.
   var terrainFlicker = null;
   var dayShimmer = null;
 
@@ -123,11 +114,6 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
   var reducedMotion = motionMedia.matches;
   var visible = !document.hidden;
 
-
-
-
-
-
   function valueNoise(x, y, seed) {
     var ix = Math.floor(x);
     var iy = Math.floor(y);
@@ -167,30 +153,16 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     );
   }
 
-
   function theme() {
     return isNight() ? THEMES.dark : THEMES.light;
   }
-
 
   function sourceCrop(targetW, targetH, portrait) {
     return terrainCrop(plate.naturalWidth, plate.naturalHeight, targetW, targetH, portrait);
   }
 
-  // The range is drawn mirrored. The photograph's highest ground is its far
-  // left -- the trace runs from y=422 there to y=814 on the right, a fifth of
-  // the frame's height -- and the writing lives in the top left corner, so the
-  // one part of the sky the composition actually needs is the one part the
-  // summits were standing in. Mirroring hands that corner back and lets the
-  // range rise much further up the frame than it otherwise could.
-  //
-  // The cost is that the geography is now backwards, which is a real cost on a
-  // page that is careful about this photograph being a particular place. It is
-  // a composition rather than a map, and nothing on the page claims which way
-  // round the Annapurna massif runs.
-  //
-  // Both the plate and the ridge trace have to mirror together or the terrain
-  // parts company with its own edge.
+  // Drawn mirrored: the photograph's highest ground is on its left, where the writing
+  // goes. The plate and the traces have to mirror together.
   var MIRRORED = true;
 
   function sourceXAt(x, crop) {
@@ -219,17 +191,7 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     return line;
   }
 
-  // The plate is a baked bitmap, so the theme's ink is baked in with it and no
-  // amount of per-frame work can fix it up -- the colour is in the bytes. The
-  // theme flips at -6, so crossing that needs a relayout.
-  //
-  // This is why a visitor who sat on the page through sunset used to keep the
-  // day plate under a night sky: updateSky refreshes the ephemeris on a timer
-  // but has never relayouted, and only a resize would have corrected it. It
-  // matters more now that the plate carries three inks rather than one, since
-  // the two ramps differ by more than a single ink did.
-  //
-  // The cost is one re-dither per twilight, not one per frame.
+  // The inks are baked into the plate, so it is printed again when day turns to night.
   function plateIsStale() {
     return !!state && state.dark !== isNight();
   }
@@ -313,11 +275,8 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
       output[p + 2] = rampBlue[tierIndex];
       output[p + 3] = alpha;
 
-      // Only tones sitting on a quantisation boundary can flip. Anything solidly
-      // inside a tier stays put, which is what keeps the ridge line and the snow
-      // fields stable. There are TERRAIN_TIERS boundaries now rather than one, so
-      // the band around each is scaled down to keep the flickering population --
-      // and therefore the amount of visible movement -- where it was at 1 bit.
+      // Only tones close to a boundary between tiers can flip, which keeps the ridge and
+      // the snow still.
       var tone = paper[index];
       var boundary = Math.floor(tone * TERRAIN_TIERS);
       if (boundary >= TERRAIN_TIERS) boundary = TERRAIN_TIERS - 1;
@@ -327,8 +286,7 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
       }
     }
 
-    // Sample down to a fixed budget so the per-frame cost does not scale with
-    // resolution: on a 2x display the raw candidate set is tens of thousands.
+    // Sampled down, so the cost of a frame does not grow with the screen.
     var triples = candidates.length / 3;
     var step = Math.max(1, Math.ceil(triples / TERRAIN_BUDGET));
     var kept = Math.floor(triples / step);
@@ -346,15 +304,11 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
       terrainFlicker.tone[k] = paper[cell];
       terrainFlicker.boundary[k] = candidates[src + 2];
       edgeSum += candidates[src + 1];
-      // Baked with the flicker cells off, so each frame only has to add the ones
-      // currently lit rather than rewrite the whole bitmap.
+      // Baked without these cells, so a frame only has to add the ones that are lit.
       output[cell * 4 + 3] = 0;
     }
 
-    // One alpha per tier for the whole flickering set. Within a tier the cells
-    // span 0.78 to 1.0 of the terrain alpha, and a single value per tier lets
-    // each one go down in a single fill rather than thousands of state changes.
-    // Three fills a frame instead of one is the entire cost of the extra inks.
+    // One alpha for each tier, so that each goes down in a single fill.
     var edgeAverage = kept ? edgeSum / kept : 1;
     terrainFlickerAlpha = [];
     terrainInk = [];
@@ -367,8 +321,7 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     bakeTerrain();
   }
 
-  // Every lit cell goes into one Path2D and down in a single fill, so the cost
-  // is one draw call rather than one per cell.
+  // Decides the loose cells again. One path a tier: a fill for every cell is far slower.
   function flickerTerrain(now) {
     if (!terrainFlicker) return;
     var idx = terrainFlicker.index;
@@ -378,9 +331,7 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     var drew = false;
 
     for (var i = 0; i < idx.length; i++) {
-      // Re-decide the cell against its own boundary, nudged by noise. With the
-      // nudge at zero this reproduces the baked tier exactly, which is why the
-      // reduced-motion path can simply skip the offset instead of special-casing.
+      // Without the nudge this is exactly the baked tier, for reduced motion.
       var edge = boundary[i];
       var threshold = (edge + 0.5) / TERRAIN_TIERS;
       if (!reducedMotion) {
@@ -408,7 +359,6 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
 
     ctx.globalAlpha = 1;
   }
-
 
   function makeEdgeDots() {
     edgeDots = [];
@@ -511,31 +461,24 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
 
     lastCelestialUpdate = Date.now();
 
-    // Authoritative phase, from real ephemeris rather than the inline estimate.
+    // Corrects the estimate BaseLayout made before first paint.
     setSkyPhase(celestial.sun.altitude > -6 ? "day" : "night");
 
-    // How much twilight is still painted over the night sky. The page's colours
-    // flip at -6 but the sky keeps fading to -18, so every layer that cares about
-    // "is it actually dark yet" has to read this rather than the phase alone.
+    // How much twilight is still painted over the night. The page turns at -6, the sky
+    // goes on fading until -18.
     twilightVeil = celestial.sun.altitude > -6 ? 1 : clamp((celestial.sun.altitude + 18) / 12, 0, 1);
     root_veil(twilightVeil);
     document.documentElement.dataset.moonPhase = celestial.moon.phase.toFixed(3);
   }
 
-  // An override lets the easter eggs walk the scene to a chosen hour without
-  // touching the wall clock. Null means "follow Vadodara", which is the default
-  // and what every normal visit uses.
+  // The hour a typed command has moved the scene to, in ms. Null follows the clock.
   var clockOverride = null;
   var twilightVeil = 1;
 
   function root_veil(value) {
     var root = document.documentElement;
     root.style.setProperty("--sky-veil", value.toFixed(3));
-    // The page switches to night ink at -6, but the sky behind the hero keeps
-    // fading for another twelve degrees, passing through every luminance on the
-    // way. The page's two ink sets only cover the ends of that range, so the
-    // hero follows the ground it is actually sitting on: four bands, each with
-    // its own accent and its own quiet tones.
+    // The hero sits on that fading sky, so the stylesheet has inks for each band of it.
     var band = value > 0.62 ? "lit" : value > 0.30 ? "edge" : value > 0.04 ? "dim" : "";
     if (root.getAttribute("data-sky-veil") === (band || null)) return;
     if (band) root.setAttribute("data-sky-veil", band);
@@ -547,12 +490,8 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     return clockOverride == null ? new Date() : new Date(clockOverride);
   }
 
-  // Solar nadir is not when you can see the moon -- tonight the moon is 26
-  // degrees below the horizon at that hour. Find the moment in the next day
-  // when the moon is highest while the sky is genuinely dark.
-  // Ask for proper astronomical night first. At -6 the sky is still bright civil
-  // twilight and the moon egg was landing there and calling it night. Loosen only
-  // if the moon is genuinely never up once it is dark.
+  // When the moon is highest over the next day while it is dark, trying the darkest sky
+  // first: at -6 it is still bright twilight. Null if the moon stays down.
   function bestMoonMoment(from) {
     return searchMoon(from, -18) || searchMoon(from, -12) || searchMoon(from, -6);
   }
@@ -784,32 +723,14 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     ctx.fillRect(x, y, 1, 1);
   }
 
-  // Alpenglow. The sky already burns at sunset and the range was the one thing
-  // in the frame that never noticed: the snow stayed the coolest surface on the
-  // page while the air behind it went to rose, which is backwards, and it is the
-  // single most recognisable thing a big range does.
-  //
-  // The part worth getting right is not the colour, it is the line. A mountain
-  // does not dim all over as the sun goes down -- the shadow climbs it. The
-  // valley loses the sun while the summits are still lit, and for a few minutes
-  // the top of the range is burning over a basin that has already gone blue. So
-  // the boundary between the warm and the cool is driven straight off the solar
-  // altitude and walks from the foot of the terrain up to the highest ridge as
-  // the sun crosses from +6 to -6.
-  //
-  // Drawn as an overlay rather than a wash, because overlay leaves darks dark
-  // and lifts lights toward the blend colour, which is the behaviour wanted
-  // here: snow takes the light, shadowed rock only takes the hue. A flat fill
-  // would have painted the whole massif pink, rock and all.
+  // Low sun on the range. The shadow climbs it, rather than the whole range dimming: the
+  // line between warm and cool goes from the foot at +6 to the highest ridge at -6. An
+  // overlay, so the snow takes the light and shadowed rock only takes the hue.
   function drawAlpenglow() {
-    // Night has its own exposure curve running off the moon; two systems
-    // grading the same plate would fight. The window below flips to the day
-    // theme at -6 anyway, which is where most of this lives.
+    // After dark the moon sets the exposure instead.
     if (!terrainShape || state.dark) return;
 
     var altitude = celestial.sun.altitude;
-    // Off while the sun is properly up, full across the horizon crossing, gone
-    // by the time the sky itself has stopped carrying any colour.
     var glow = (1 - smoothstep(0, 6, altitude)) * smoothstep(-8, -2, altitude);
     if (glow <= 0.01) return;
 
@@ -851,20 +772,9 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     ctx.restore();
   }
 
-  // Two lights in the valley, after dark.
-  //
-  // The night frame had no warm thing in it and, more to the point, nothing
-  // with a known size. A range photographed from across a valley gives the eye
-  // no way to judge how big it is; a lit window does, because everyone knows
-  // roughly how far off a light has to be before it is that small. The scale
-  // of the mountain is the whole subject of the picture and it was the one
-  // thing the picture could not say.
-  //
-  // They are placed in the photograph's own coordinates rather than in the
-  // frame's, on the flat benches above the moraine where the trail actually
-  // runs, so they stay on the same ground at every crop instead of drifting
-  // onto a ridge when the viewport changes shape. Anything the crop has cut
-  // away, or that ends up above the skyline, simply is not drawn.
+  // Two lit windows in the valley after dark, for scale. In the photograph's pixels, on
+  // the benches above the moraine where the trail runs, so they stay on that ground at
+  // every crop.
   var LODGES = [
     { sx: 1480, sy: 1452, seed: 0.37 },
     { sx: 1845, sy: 1385, seed: 0.81 }
@@ -918,16 +828,11 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
   function drawLodges(now) {
     if (!state.dark) return;
 
-    // Fade in through the end of twilight rather than snapping on at the theme
-    // flip, which is a full six degrees before the sky is actually dark enough
-    // for a lamp miles away to register.
+    // A lamp this far off does not show until twilight is nearly over.
     var night = 1 - smoothstep(-13, -7, celestial.sun.altitude);
     if (night <= 0.01) return;
 
-    // A full moon puts enough light on the valley to wash a distant lamp out,
-    // so they give some of it back. Same moonlight term terrainExposure grades
-    // the whole plate by, rather than a second curve that could drift from it:
-    // one moon, lighting everything it lights by the same amount.
+    // A full moon washes them out a little, on the same curve as terrainExposure.
     var moon = celestial.moon;
     var moonlight = Math.pow(clamp(moon.fraction, 0, 1), 1.6) * smoothstep(0, 45, moon.altitude);
     night *= lerp(1, 0.62, moonlight);
@@ -947,11 +852,8 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
       var x = Math.round(screenXOf(lodge.sx, crop));
       var y = Math.round(screenYOf(lodge.sy, crop));
       if (x < 0 || x >= width || y < 0 || y >= height) continue;
-      if (y <= state.skyline[x]) continue; // in the sky, not on the ground
+      if (y <= state.skyline[x]) continue;
 
-      // A lamp at this distance is seen through several miles of moving air, so
-      // it scintillates rather than pulses. Long private cycle per light, and
-      // it never goes out.
       var shimmer = reducedMotion
         ? 1
         : 0.72 + 0.28 * Math.sin(now / (2600 + lodge.seed * 1700) + lodge.seed * 11);
@@ -1008,21 +910,8 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     var cssW = bounds ? Math.round(bounds.width) : window.innerWidth;
     var cssH = bounds ? Math.round(bounds.height) : window.innerHeight;
 
-    // A hidden or restoring pane measures the hero at nothing, and rounding that
-    // up to a pixel does not rescue it. It launders a bad measurement into a
-    // legitimate-looking one: a one-pixel plate gets baked into this canvas and
-    // into the state every layer above reads, and each of them dutifully draws
-    // its one column stretched the width of the frame, which is where the
-    // horizontal banding over the mountain came from. Nothing then corrected it,
-    // because every layer's staleness check compares against what it last built
-    // and a bad build looks settled.
-    //
-    // Refuse the measurement instead, and come back for it. A refusal schedules
-    // its own retry rather than waiting to be told, because none of the signals
-    // that would tell us are guaranteed: `resize` is not fired for a pane being
-    // restored, and a ResizeObserver on an element that is not being laid out at
-    // all has nothing to report. The retry costs one rect read every eighth of a
-    // second and stops the moment there is a real size to read.
+    // A hidden or restoring pane measures nothing. Building at that size stretches a
+    // single column across the frame, and no event is sure to follow, so ask again.
     if (cssW < 8 || cssH < 8) {
       onResize();
       return false;
@@ -1111,9 +1000,7 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     satellite.next = state.dark ? now + 9000 + hash2(width, height, 903) * 5000 : Infinity;
     drawFrame(reducedMotion ? FIXED_TIME : now);
 
-    // First real frame is on the canvas: let the scene fade up. The hero copy
-    // waits on this so the mountain arrives before the words, rather than the
-    // text sitting on an empty page while a 1.8MB plate decodes.
+    // The stylesheet fades the scene up on this, and the copy waits for it.
     document.documentElement.setAttribute("data-scene-ready", "");
     window.dispatchEvent(new Event("skylayout"));
     return true;
@@ -1143,10 +1030,7 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     layoutPlate();
   }
 
-  // getBoundingClientRect is only honest once the element has actually been laid
-  // out, and there is no moment at which that is guaranteed: a pane being
-  // restored reports zero for a frame or two, and a `resize` event is not sent
-  // for it. Watching the element catches the real size whenever it turns up.
+  // A pane being restored measures zero for a frame or two and sends no resize event.
   if (window.ResizeObserver) {
     var watched = document.querySelector(".hero");
     if (watched) new window.ResizeObserver(onResize).observe(watched);
@@ -1171,7 +1055,6 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     ) return;
     build();
   }
-
 
   onSkyPhase(function () {
     window.setTimeout(rebuild, 0);
@@ -1212,28 +1095,18 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
       if (!below(skylineData.y)) return null;
       return { x: x, y: y, depth: below(skylineData.near) ? "near" : below(skylineData.spur) ? "across" : "behind" };
     },
-    // Move the sky to a moment: "dawn", "dusk", "night", "noon", or null to go
-    // back to the real hour over Vadodara.
-    // Reports whether the moon is actually up at the override, so callers can
-    // say so rather than silently showing an empty sky.
     clock: skyNow,
     moonUp: function () {
       return !!(celestial && celestial.moon && celestial.moon.visible);
     },
-    // Animation path. setClock relayouts the plate, which re-dithers the whole
-    // terrain -- far too heavy to run per frame. Stepping only recomputes the
-    // ephemeris and repaints, and pays for a relayout only when day flips to
-    // night and the terrain palette genuinely changes.
+    // Cheap enough to animate: it only prints the plate again when day turns to night.
     stepClock: function (date) {
       clockOverride = date.getTime();
       var wasDark = state && state.dark;
       updateSky();
 
-      // updateSky publishes the phase, and the layers above rebuild from
-      // baseState() the moment it does -- before the relayout below has produced
-      // the state that matches it. On a day/night flip they would cache the old
-      // one and, in night-sky-v2's case, paint its night ridge mask over a
-      // daylit mountain. Relayout first, then tell them again.
+      // updateSky announced the phase before there was a plate to match it, and the
+      // layers above keep what they build. Lay out, then tell them again.
       if (plateIsStale()) {
         layoutPlate();
         if (state.dark !== wasDark) window.dispatchEvent(new Event("skyphasechange"));
@@ -1243,26 +1116,22 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
       drawFrame(reducedMotion ? FIXED_TIME : sceneNow());
     },
 
-    // The span a full-day run walks: first light through to the small hours.
-    // The whole-day run needs to know where the sun will be before it goes
-    // there, so it can spend its fifteen seconds on the part of the arc that
-    // actually changes rather than on six hours of unvarying noon.
     sunAltitudeAt: function (date) {
       return SunCalc.getPosition(date, VADODARA.latitude, VADODARA.longitude).altitude;
     },
 
+    // From forty minutes before sunrise to a little past the moon's highest point.
     dayArc: function () {
       var base = new Date();
       var times = SunCalc.getTimes(base, VADODARA.latitude, VADODARA.longitude);
       var from = times.sunrise ? times.sunrise.getTime() - 40 * 60000 : base.getTime();
-      // Run on past the moon's high point so the day ends in real darkness
-      // rather than stopping at -6 degrees, which still reads as late twilight.
       var moon = bestMoonMoment(base);
       var to = (moon || times.nadir || base).getTime() + 75 * 60000;
       if (to <= from) to = from + 18 * 3600000;
       return { from: from, to: to };
     },
 
+    // "dawn", "blue", "noon", "dusk", "night", "moon", or null for the real hour.
     setClock: function (moment) {
       var base = new Date();
       var times = SunCalc.getTimes(base, VADODARA.latitude, VADODARA.longitude);
@@ -1272,17 +1141,14 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
       else if (moment === "dusk") target = times.sunset;
       else if (moment === "night" || moment === "moon") target = bestMoonMoment(base) || times.nadir;
       else if (moment === "noon") target = times.solarNoon;
-      // Sun at about -9 degrees: the nautical palette, cool blue overhead and
-      // warm at the horizon. It is the first frame of the day run and the
-      // best-looking minute of the whole cycle.
+      // The sun is about 9 degrees down here.
       else if (moment === "blue") target = times.sunrise ? new Date(times.sunrise.getTime() - 40 * 60000) : null;
       else if (moment instanceof Date) target = moment;
 
       clockOverride = target ? target.getTime() : null;
       updateSky();
       layoutPlate();
-      // Layers above cache geometry per phase, so make them all rebuild even when
-      // the day/night label itself has not changed (noon -> dusk is still "day").
+      // The layers cache by phase, and noon to dusk is no change of phase.
       window.dispatchEvent(new Event("skyphasechange"));
       drawFrame(reducedMotion ? FIXED_TIME : sceneNow());
       return clockOverride;
@@ -1306,9 +1172,6 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
         cssHeight: state.cssHeight,
         dpr: state.dpr,
         dark: state.dark,
-        // Layers above size themselves off this. It was missing from the public
-        // state, so twilight-sky read `undefined` and used landscape values on
-        // every phone.
         portrait: state.portrait,
         veil: twilightVeil,
         skyline: state.skyline,

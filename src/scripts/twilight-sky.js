@@ -1,3 +1,6 @@
+// The sky: its colour, the afterglow, the sun and the moon, and wisps coming off the
+// ridge. While there is any light in it, it is opaque and hides sky-v3's sky.
+
 import { paintClouds, invalidateClouds } from "./sky-clouds.js";
 import {
   clamp,
@@ -24,10 +27,7 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
   var ctx = null;
   var tries = 0;
 
-
-  // The sky and afterglow are expensive to redraw, so they are painted once into
-  // `base`. The animated corona then only has to restore the sun's bounding box
-  // from that snapshot each frame instead of re-dithering the whole sky.
+  // The sky is painted once into this and copied back each frame.
   var base = null;
   var baseCtx = null;
   var sunScene = null;
@@ -36,7 +36,6 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
   var sunPaused = false;
   var lastSunFrame = 0;
 
-
   var PALETTES = {
     day: { top: "#e2e7e5", horizon: "#ead7bb" },
     gold: { top: "#eaded8", horizon: "#dfa27c" },
@@ -44,12 +43,6 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
     nautical: { top: "#c9cdd6", horizon: "#d6b2a2" },
     night: { top: "#dadbe0", horizon: "#e4dbd4" }
   };
-
-
-
-
-
-
 
   function rgb(hex) {
     var value = hex.replace("#", "");
@@ -179,16 +172,8 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
     }
   }
 
-  // This layer paints an opaque sky over sky-v3's canvas, so the sun the visitor
-  // sees has to be drawn here. It used to be placed from
-  // `clamp(azimuth / Math.PI, -0.5, 0.5)` -- azimuth arrives in DEGREES from this
-  // build of suncalc, so that clamp was permanently saturated and pinned a sun to
-  // x = 0.89 * width at every hour of the day. It also landed a beat after
-  // sky-v3's hidden disc, which read as the sun jumping to the top-right on load.
-  // Placement now comes from the renderer's own sunrise-to-sunset projection.
-  // A wisp's life runs dot -> plus -> cross -> dot before it thins out. These are
-  // the shapes an ordered dither already produces at rising density, so the motion
-  // reads as the dither breathing rather than as sprites drifting over it.
+  // A wisp goes from dot to plus to cross and back: the shapes an ordered dither makes as
+  // it thickens.
   var GLYPHS = [
     [[0, 0]],
     [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]],
@@ -206,9 +191,6 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
     }
   }
 
-  // sky-v3 seeds drifting dust along the ridge, but this layer paints an opaque
-  // sky on top of it, so none of it was ever visible in light mode. Re-seed it
-  // here: pale wisps that lift off the skyline, lean with a slow gust, and thin out.
   function buildRidge(state, tint, night) {
     var dpr = state.dpr;
     var core = Math.max(1, Math.round(dpr));
@@ -226,9 +208,7 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
         sway: (4 + hash(i * 9.1) * 13) * dpr,
         period: 9000 + hash(i * 4.4) * 11000,
         phase: hash(i * 1.9),
-        // At noon the wisp tint matches the page and they are invisible; against
-        // a warm dusk sky the same alpha made them the busiest thing on screen.
-        // Trimmed so golden hour is not more restless than midday.
+        // Any stronger and they are the busiest thing in a warm sky.
         alpha: night ? 0.065 + hash(i * 6.6) * 0.115 : 0.105 + hash(i * 6.6) * 0.16
       });
     }
@@ -258,22 +238,10 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
     ctx.globalAlpha = 1;
   }
 
-  // Dither-threshold animation, after the technique on dark.ronacher.eu: instead
-  // of moving anything, re-decide each dithered cell every frame against a
-  // threshold nudged by slow value noise. Only cells sitting near their threshold
-  // can flip, so the texture crawls organically while the shape stays put.
-  //
-  // Their version is a WebGL shader over the whole image. This renderer dithers on
-  // the CPU, so cells are split at build time: ones safely above or below their
-  // threshold are baked into the cached base layer, and only the marginal ones are
-  // re-evaluated per frame. Same look, a few hundred cells of work instead of tens
-  // of thousands.
+  // Cells this close to their threshold are decided again each frame. The rest are baked
+  // into the cached sky.
   var FLICKER_BAND = 0.13;
   var FLICKER_AMP = 0.15;
-
-
-  // Draw the same sky behind the copy and in watch mode. Text-shaped gaps in
-  // the dither read as pale backings, even when their edges are feathered.
 
   function buildSun(state, altitude) {
     sunScene = null;
@@ -283,20 +251,14 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
     var radius = Math.round((state.portrait ? 30 : 44) * dpr);
     var core = Math.max(1, Math.round(dpr));
 
-    // The corona answers to the hour: tight and contained at noon, spreading and
-    // thickening as the sun drops toward the ridge and the light goes long.
+    // Tight at noon, spreading as the sun drops.
     var blaze = 1 - smoothstep(2, 55, altitude);
     var coronaR = radius * (1.35 + blaze * 0.55);
     var spread = 0.5 + blaze * 0.42;
-    // The low sun's corona covers ~3x the area of the noon one, so constant
-    // settings would treble the motion exactly when the sky is at its most
-    // dramatic and most worth looking at. The band is scaled by the inverse of
-    // that area so the amount of flicker stays roughly flat across the day.
+    // The low sun's corona has three times the area, so less of it may flicker.
     var band = FLICKER_BAND * (1 - blaze * 0.66);
     var amp = FLICKER_AMP * (1 - blaze * 0.5);
 
-    // One horizon and one path in reading and watch mode. The ridge itself
-    // occludes the disc; never pull sunrise/sunset into an available gap.
     var sunX = Math.round(state.celestial.sun.x);
     var sunY = Math.round(state.celestial.sun.y);
 
@@ -316,26 +278,16 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
         var alpha;
 
         if (d <= radius) {
-          // Solid to the rim. The old dithered limb thinned cells to ~50% just
-          // inside the edge while the corona started at ~100% just outside it,
-          // and that mismatch was the pale ring around the sun. All of the
-          // softening now happens outside the disc, in the corona's falloff.
           density = 1;
           alpha = 1;
         } else {
-          // Start the corona inside the disc's dithered limb, otherwise the sparse
-          // annulus between the two reads as a pale eclipse ring around the sun.
-          // Density and alpha both reach 1 at the rim so the corona is continuous
-          // with the disc. Capping alpha at 0.72 left a step at the limb that read
-          // as a pale ring around the sun.
+          // Both reach 1 at the rim. A step there reads as a pale ring around the sun.
           var falloff = 1 - (d - radius) / (coronaR - radius);
           density = Math.pow(falloff, 1.9) * spread + Math.pow(falloff, 14) * (1 - spread);
           alpha = 0.05 + Math.pow(falloff, 1.15) * 0.95;
         }
 
-        // density >= 1 is the disc's solid body. Without this guard the cells whose
-        // Bayer threshold happens to sit above 0.8 fall inside the flicker band and
-        // punch holes through the nucleus.
+        // The disc is solid. None of it may flicker.
         var margin = density >= 0.98 ? 1 : density - bayer;
         if (margin > band) solid.push(cx, cy, alpha);
         else if (margin > -band) marginal.push({ x: cx, y: cy, a: alpha, d: density, b: bayer, s: hash(cx * 0.37 + cy * 0.71) });
@@ -352,7 +304,6 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
     };
   }
 
-  // Baked into the cached layer once, so the per-frame pass only touches flickers.
   function paintSunSolids() {
     if (!sunScene) return;
     ctx.fillStyle = sunScene.accent;
@@ -381,7 +332,7 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
     ctx.globalAlpha = 1;
   }
 
-  // What the readout points at. CSS pixels, because that is what a pointer uses.
+  // For the readout and hero-knockout.js, in CSS pixels.
   function publishBodies(state) {
     var scale = state.dpr;
     var rect = canvas.getBoundingClientRect();
@@ -394,9 +345,7 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
       moon: moonScene && moonScene.centre
         ? { x: moonScene.centre.x / scale, y: moonScene.centre.y / scale, r: moonScene.centre.r / scale }
         : null,
-      // Only while they are actually drawn. figureHits is rebuilt inside
-      // drawConstellations, which does not run in daylight, so the list from the
-      // last dark frame used to survive and stay hoverable over a sunlit sky.
+      // figureHits still holds the last dark frame's list by day.
       figures: state.dark ? figureHits : []
     };
   }
@@ -427,13 +376,8 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
   }
 
   function renderScene(now) {
-    // The 24fps loop can land between the canvas being created and snapshotBase
-    // giving it a size. drawImage throws on a zero-sized source, and the throw
-    // took out everything after it in this function -- including publishBodies,
-    // so the sun and moon quietly stopped being hoverable for that frame.
     if (!base || !base.width || !base.height || !ctx) return;
-    // One GPU blit of the cached sky is cheaper and far simpler than tracking
-    // dirty rectangles for motes spread along the whole ridge.
+    // Copying the whole sky is cheaper than tracking what moved.
     ctx.clearRect(0, 0, base.width, base.height);
     ctx.drawImage(base, 0, 0);
     renderRidge(now);
@@ -442,20 +386,14 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
 
     var state = baseState();
     if (!state) return;
-    // Always at night now, quietly. "stars" lifts them rather than summoning them.
     if (state.dark) drawConstellations(ctx, state, skyDate(), effects.stars, effects.hovered);
     paintClouds(ctx, state, now);
-    // Touch feedback sits above the bodies but below the weather. `night` is
-    // local to draw(); reaching for it here threw on every frame that had a
-    // pulse running, which killed the rest of this function -- including
-    // publishBodies, so the moon quietly stopped being hoverable.
     var sunDisc = sunScene && sunScene.disc;
     var moonDisc = moonScene && moonScene.centre;
     var moonTone = moonInk(state.dark);
     var accent = accentInk();
 
-    // The sun's rim is drawn in the page colour so it cuts through its own
-    // corona; the moon's is bone, because it sits on empty sky.
+    // The sun's is in the page colour, to cut through its own corona.
     if (effects.bodyHover === "sun") drawBodyHalo(ctx, state, sunDisc, pageInk(), 1, now);
     if (effects.bodyHover === "moon") drawBodyHalo(ctx, state, moonDisc, moonTone, 1, now);
 
@@ -472,7 +410,6 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
     budget.wisps = ridgeScene ? ridgeScene.motes.length : 0;
   }
 
-  // 24fps is plenty for a shimmer this slow. The loop itself is shared.
   function sunFrame(now) {
     if (sunPaused) return;
     if (now - lastSunFrame < 1000 / 24) return;
@@ -525,18 +462,13 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
     ridgeScene = null;
     moonScene = null;
 
-    // This build of suncalc reports altitude and azimuth in DEGREES, not radians.
+    // In degrees, unlike older versions of suncalc.
     var altitude = state.celestial.sun.altitude;
     var night = isNight();
     var colors = palette(altitude);
     var glowX = clamp(Math.round(state.celestial.sun.x), 0, state.width - 1);
 
-    // The page's own colours flip at -6 degrees, but the sky does not: there are
-    // another twelve degrees of real twilight after that. Painting stopped dead
-    // at the flip, so dusk cut straight to black. The dithered sky now carries on
-    // through nautical and astronomical twilight, thinning to nothing by -18,
-    // which also lets the stars come out gradually underneath instead of
-    // switching on.
+    // The page turns at -6, but the sky fades until -18 and lets the stars out slowly.
     var veil = typeof state.veil === "number" ? state.veil : (altitude > -6 ? 1 : clamp((altitude + 18) / 12, 0, 1));
 
     if (veil > 0.01) {
@@ -551,8 +483,6 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
     }
 
     buildRidge(state, night ? "#e4dac8" : colors.top, night);
-    // Both bodies, every hour. A moon hanging in a sunset is the commonest sight
-    // in the sky and the old night-only moon could never show it.
     moonScene = buildMoon(state);
     buildSun(state, altitude);
     paintSunSolids();
@@ -569,28 +499,18 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
 
   onFrame(sunFrame);
   onSkyPhase(redrawSoon);
-  // Rebuild from the terrain's new geometry, independent of text placement.
   window.addEventListener("skylayout", redrawSoon);
-  // A clock step moves the sun and repaints the palette, so this layer is stale.
   window.addEventListener("skyclockstep", draw);
   if (motionMedia.addEventListener) motionMedia.addEventListener("change", redrawSoon);
   else if (motionMedia.addListener) motionMedia.addListener(redrawSoon);
   window.addEventListener("resize", redrawSoon, { passive: true });
 
-  // Coming back to a tab that has been in the background for an hour used to
-  // show an hour-old sun for up to another minute, because the only thing that
-  // moved it was this interval and the scene had no idea it had gone stale.
-  // rAF is halted while hidden, so nothing else was going to catch it either.
+  // sky-v3 stops while the tab is hidden, so by now the sun is out of date.
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden) redrawSoon();
   });
 
-  // Every half minute rather than every minute. The sun crosses the frame at
-  // about a pixel a minute, so this is not about covering more ground -- it is
-  // that a full minute of dead stillness followed by a step is what reads as a
-  // page that has stopped, and half that is enough to read as drift. It is not
-  // cheaper than this: the redraw rebuilds the dithered sky, the ridge and both
-  // bodies, and costs about 23ms, so it stays as rare as it can stand to be.
+  // The sun moves about a pixel a minute, and a redraw costs 23ms.
   window.setInterval(draw, 30000);
 
   draw();

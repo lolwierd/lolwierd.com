@@ -1,9 +1,9 @@
+// Asks night-sky-v2 for a comet every minute or so, so that an ordinary visit sees one.
+
 import { isNight, onSkyPhase, listenMedia, motionMedia } from "./sky-shared.js";
 
 (function () {
   "use strict";
-
-
 
   var timer = 0;
 
@@ -44,7 +44,6 @@ import { isNight, onSkyPhase, listenMedia, motionMedia } from "./sky-shared.js";
 
     controller.cometNow();
 
-    // Random-periodic, but actually visible during a normal portfolio visit.
     arm(randomBetween(30000, 75000));
   }
 

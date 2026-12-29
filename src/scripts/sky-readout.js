@@ -1,16 +1,10 @@
+// Point at the sun, the moon or a constellation and it says what it is and where.
+// Double-click the sun to run a day, or the moon to run a month.
+
 import { effects, motionMedia, isCoarse, sceneNow } from "./sky-shared.js";
 
 (function () {
   "use strict";
-
-  // Point at the sun, the moon, or a constellation and the sky says what it is
-  // and where it actually is right now.
-  //
-  // No icon in the masthead for this. That strip is pure microtype -- adding a
-  // glyph would be the same mistake as the status dot that used to sit there --
-  // and a badge announcing "there is a detail here" is worse than the detail
-  // being found. The bodies are the affordance: they are the only things on the
-  // page that move, so they are the only things anyone thinks to touch.
 
   var HIT_PAD = 26;
   var el = null;
@@ -46,8 +40,6 @@ import { effects, motionMedia, isCoarse, sceneNow } from "./sky-shared.js";
     }).format(date);
   }
 
-  // suncalc reports the phase as a fraction of the cycle, which is precise and
-  // says nothing. These are the words people use.
   function moonPhaseName(phase) {
     if (phase < 0.03 || phase > 0.97) return "new moon";
     if (phase < 0.22) return "waxing crescent";
@@ -126,9 +118,7 @@ import { effects, motionMedia, isCoarse, sceneNow } from "./sky-shared.js";
     var rect = box.getBoundingClientRect();
     var pad = 14;
 
-    // Sit beside the body rather than on it. Covering the thing you are asking
-    // about is the one place this must never land, so the body's own circle
-    // decides the side and the pointer only breaks ties.
+    // Beside the body, never over it.
     if (body) {
       var bx = body.x + offsetLeft;
       var by = body.y + offsetTop;
@@ -161,11 +151,7 @@ import { effects, motionMedia, isCoarse, sceneNow } from "./sky-shared.js";
     hideTimer = 0;
   }
 
-  // The "safe triangle": leaving a body toward the readout should not dismiss it,
-  // because the whole point is to be able to reach the link inside. If the
-  // pointer is travelling into the triangle between where it left and the
-  // readout's near edge, it is on its way there -- give it time. Anywhere else
-  // and it has moved on.
+  // Whether the pointer is on its way to the readout, to reach the link in it.
   function headingForReadout(x, y) {
     if (!el || !el.matches("[data-visible][data-link]") || !lastPoint) return false;
     var box = el.getBoundingClientRect();
@@ -178,9 +164,7 @@ import { effects, motionMedia, isCoarse, sceneNow } from "./sky-shared.js";
     var lenA = Math.sqrt(dx * dx + dy * dy);
     var lenB = Math.sqrt(toX * toX + toY * toY);
     if (!lenB) return false;
-    // Within about 70 degrees of straight at it. The readout is anchored beside
-    // the body rather than under the pointer, so the path to it is rarely a
-    // straight line and the cone has to forgive a wandering hand.
+    // Within about 70 degrees of straight at it. People do not move in straight lines.
     return (dx * toX + dy * toY) / (lenA * lenB) > 0.35;
   }
 
@@ -203,8 +187,7 @@ import { effects, motionMedia, isCoarse, sceneNow } from "./sky-shared.js";
     return dx * dx + dy * dy < reach * reach;
   }
 
-  // Nearest star of any figure, within reach. Proximity to the drawn points
-  // rather than to a rectangle around them.
+  // From the nearest star of a figure, in CSS pixels.
   var FIGURE_REACH = 42;
 
   function figureUnder(figures, x, y) {
@@ -259,8 +242,6 @@ import { effects, motionMedia, isCoarse, sceneNow } from "./sky-shared.js";
     offsetLeft = bodies.left;
     offsetTop = bodies.top;
 
-    // The bodies lift slightly under the pointer, so they read as things you can
-    // touch rather than as painted scenery.
     effects.bodyHover = kind === "sun" || kind === "moon" ? kind : null;
 
     var key = kind === "figure" ? figure.id : kind;
@@ -271,9 +252,7 @@ import { effects, motionMedia, isCoarse, sceneNow } from "./sky-shared.js";
       kind === "sun" ? bodies.sun : kind === "moon" ? bodies.moon : null);
   }
 
-  // Hover is a mouse idea. On touch there is no resting the pointer somewhere to
-  // ask about it -- every move is a commitment -- so the readout stays out of the
-  // way entirely and only the double tap survives.
+  // Touch has no hover, so only the double tap is left.
   if (!isCoarse()) {
     document.addEventListener("pointermove", onPoint, { passive: true });
     hero.addEventListener("pointerdown", onPoint, { passive: true });
@@ -297,19 +276,11 @@ import { effects, motionMedia, isCoarse, sceneNow } from "./sky-shared.js";
 
   hero.addEventListener("pointerdown", function (event) {
     var kind = bodyAt(event.clientX, event.clientY);
-    // Read back against frame time in twilight-sky, so it has to be the same
-    // clock. A wall-clock start here and a scene-clock now there is a pulse that
-    // either never finishes or is over before it is drawn.
+    // In scene time, because that is what twilight-sky draws it by.
     if (kind) effects.bodyPulse = { kind: kind, start: sceneNow() };
   }, { passive: true });
 
-  // Double-click a body and it does the thing that body is for: the sun moves
-  // time, the moon moves the month.
-  //
-  // A second click normally selects the word beneath it, and since the canvases
-  // take no pointer events that word was whatever hero copy happened to sit
-  // behind the sky. Suppressed on the bodies only, so selecting text anywhere
-  // else still works.
+  // Stops a double-click on a body from selecting the text behind it.
   hero.addEventListener("mousedown", function (event) {
     if (event.detail > 1 && bodyAt(event.clientX, event.clientY)) event.preventDefault();
   });
@@ -323,8 +294,7 @@ import { effects, motionMedia, isCoarse, sceneNow } from "./sky-shared.js";
     activate(kind);
   });
 
-  // Touch never fires dblclick reliably, so recognise a double tap: two on the
-  // same body, close together in time and place.
+  // Touch does not fire dblclick reliably.
   var tapAt = 0;
   var tapKind = null;
   var tapX = 0;
@@ -354,7 +324,7 @@ import { effects, motionMedia, isCoarse, sceneNow } from "./sky-shared.js";
 
   if (el) el.addEventListener("pointerenter", keep);
 
-  // Touch has no hover, so a tap outside both the sky and the readout dismisses.
+  // On touch, a tap anywhere else closes it.
   document.addEventListener("pointerdown", function (event) {
     if (el && el.contains(event.target)) return;
     if (!hero.contains(event.target)) hide();
