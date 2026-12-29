@@ -306,16 +306,7 @@ export var SKY_THEMES = {
   },
   light: {
     ink: "#293039",
-    // Day inverts the tone curve, so tier 0 is the near rock rather than the snow.
-    // One warm charcoal in three strengths. It was slate, the blue of the far peaks,
-    // but the near slopes in the photograph are brown and the sky over them is warm,
-    // so the whole foreground sat there as one cold slab under a peach sky.
-    terrainRamp: [
-      { ink: "#2f2822", weight: 1.00 },
-      { ink: "#5f544a", weight: 0.90 },
-      { ink: "#948778", weight: 0.44 }
-    ],
-    terrainAlpha: 0.87,
+    // The land by day is not one ink any more. See terrain-colour.js.
     dustAlpha: 0.18,
     star: "#293039",
     starAlpha: 0,
@@ -330,36 +321,10 @@ export var SKY_THEMES = {
 // identically and the whole range came out a flat cutout.
 export var TERRAIN_TIERS = 3;
 
-// Aerial perspective. The range used to print at one ink density from the
-// nearest buttress to the farthest peak, which is why it read as a cutout
-// rather than as miles of air.
-//
-// The fix is not a depth map. The photograph already recorded the haze -- the
-// far ridges came back lower in contrast because there is more atmosphere in
-// front of them -- and the old exponent was flattening that back out. Raising
-// it stretches the mid densities down toward paper while anything at full
-// density stays put, so the near silhouette keeps its weight and the distance
-// recedes. It amplifies a real measurement instead of inventing a geometry.
-//
-// Set by measurement rather than by eye. At 1.32 the largest ink change
-// anywhere on the plate was 6.6 points of density, confined to the mid-tones,
-// which is a real difference and one nobody can see. This moves it to about
-// 15, which separates the far ridges from the near buttress at a glance while
-// still leaving everything at full density exactly where it was.
-export var DAY_TONE_GAMMA = 1.62;
-
-// Photographed luminance (0..255) to paper value, where 1 is bare paper and 0
-// is full ink. Day and night are composed separately rather than inverted.
-export function terrainPaper(luminance, dark) {
-  var value = luminance / 255;
-  // The near slopes are dark enough in the photograph that all of them landed in the
-  // densest ink and lost their shape. The whole plate is exposed up, evenly: lifting
-  // only the shadows squeezed the far rock and its snow into one flat grey.
-  if (!dark) value = clamp(value * 1.42 + 0.03, 0, 1);
-  var density = dark
-    ? 0.035 + 0.965 * Math.pow(smoothstep(0.055, 0.95, value), 1.27)
-    : 0.018 + 0.982 * Math.pow(smoothstep(0.035, 0.84, 1 - value), DAY_TONE_GAMMA);
-  return 1 - clamp(density, 0, 1);
+// Photographed luminance (0..255) to paper value, where 1 is bare paper and 0 is full
+// ink. This is the night plate. By day the range is printed in colour.
+export function terrainPaper(luminance) {
+  return 1 - clamp(0.035 + 0.965 * Math.pow(smoothstep(0.055, 0.95, luminance / 255), 1.27), 0, 1);
 }
 
 // Atkinson error diffusion, quantising to TERRAIN_TIERS + 1 evenly spaced tones

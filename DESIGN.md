@@ -304,14 +304,29 @@ the threshold runs per dot, into a pixel buffer that is wiped and uploaded only
 where the deck was or now is. Most builds have no deck on the range at all, and
 those skip the land plate entirely.
 
-## The range by day is warm
+## The range by day is in colour
 
-It was printed in slate, the blue of the far peaks, so by day the near slopes were
-one cold slab under a peach sky. In the photograph they are brown. The day plate is
-one warm charcoal in three strengths now, exposed up evenly so the slopes keep their
-shape. Splitting it into brown near and blue far was tried and cut the picture in
-half; lifting only the shadows turned the far peaks into flat grey. Night is
-unchanged.
+This replaces what is said above about the output being one ink. Night is still the
+three-tone plate it was. By day the range is printed in the photograph's own colours,
+reduced to nineteen inks and error-diffused at one device pixel.
+
+One ink could not say how far away anything was. Slate made the foreground a flat
+cold slab under a peach sky, and warm charcoal, tried next, gave it shape and made it
+look like a photocopy. Distance is what colour is for.
+
+Two ridges are traced from the photograph into `annapurna-ridges.json`, the way the
+skyline is, and they cut the land into three: the slope you are standing on, the
+mountain across the valley, and what is behind it. Near is dark, warm and
+contrasty; far is pale and cool. Haze gathers at the foot of whatever is behind a
+ridge, which is what makes the ridge stand in front. The colour is pushed where the
+photograph has some, in the dry grass, rather than everywhere, which only makes it
+blue. `terrain-colour.js` holds all of it. Without the ridge file the land is one
+layer: flatter, still right.
+
+A visit used to build the whole mountain twice and a change of hour three times,
+always to the same result. It builds once now, which more than pays for the colour.
+
+The moon by day is pale. It was an olive-grey, which read as a rock.
 
 ## Below the fold
 

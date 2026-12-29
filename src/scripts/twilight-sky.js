@@ -425,9 +425,9 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
   }
 
   function moonInk(night) {
-    // Bone against a dark sky; the page's own ink when the sky is bright, so a
-    // daytime moon reads as a pale disc rather than a glowing one.
-    return night ? "#e4dac8" : "#8b8578";
+    // Pale at every hour. By day it was an olive-grey, which against a lit sky is a
+    // dark thing in the air rather than a moon.
+    return night ? "#e4dac8" : "#f7f1e4";
   }
 
   function renderScene(now) {

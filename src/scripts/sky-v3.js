@@ -24,6 +24,7 @@ import {
   effects,
   motionMedia
 } from "./sky-shared.js";
+import { printRange } from "./terrain-colour.js";
 
 (function () {
   "use strict";
@@ -38,7 +39,7 @@ import {
 
 
 
-  // Full-resolution colour JPEG on purpose. The plate is dithered to 1-bit, so it
+  // Full-resolution colour JPEG on purpose. The plate is dithered to a few inks, so it
   // looks like it should compress hard -- it does not. Measured alternatives:
   // 2000px AVIF (306KB) rendered the terrain almost black, exact Rec.709 greyscale
   // at 3000px only reached 1.34MB and softened the dither. The photograph is the
@@ -56,6 +57,9 @@ import {
   var THEMES = SKY_THEMES;
 
   var skylineData = null;
+  // The two ridges in front of it, traced the same way. See terrain-colour.js.
+  var RIDGES_SOURCE = "/assets/annapurna-ridges.json?v=1";
+  var ridgesData = null;
   var state = null;
   var terrainImage = null;
 
@@ -73,6 +77,7 @@ import {
   // flip. Re-deciding these against a noise-nudged threshold each frame is what
   // makes the whole mountain breathe rather than just the sun.
   var terrainFlicker = null;
+  var dayShimmer = null;
 
   var TERRAIN_BAND = 0.14;
   var TERRAIN_AMP = 0.15;
@@ -236,7 +241,65 @@ import {
     return !!state && state.dark !== isNight();
   }
 
+  // A traced ridge in the frame's own pixels. Below the frame where there is none.
+  function renderedRidge(name, crop, bandTop, drawH) {
+    var line = new Int32Array(width).fill(height);
+    if (!ridgesData) return line;
+    var trace = ridgesData[name];
+    for (var x = 0; x < width; x++) {
+      var at = clamp(sourceXAt(x, crop), 0, ridgesData.width - 1) / ridgesData.step;
+      var i = Math.min(Math.floor(at), trace.length - 2);
+      if (trace[i] == null || trace[i + 1] == null) continue;
+      var y = lerp(trace[i], trace[i + 1], at - i);
+      line[x] = Math.round(bandTop + ((y - crop.sy) / crop.sh) * drawH);
+    }
+    return line;
+  }
+
+  function bakeTerrain() {
+    if (!terrainCanvas) terrainCanvas = document.createElement("canvas");
+    terrainCanvas.width = width;
+    terrainCanvas.height = height;
+    terrainCanvas.getContext("2d").putImageData(terrainImage, 0, 0);
+  }
+
+  function makeDay(pixels, skyline, crop, bandTop, drawH) {
+    terrainFlicker = null;
+    terrainImage = ctx.createImageData(width, height);
+    dayShimmer = printRange({
+      pixels: pixels,
+      width: width,
+      height: height,
+      skyline: skyline,
+      near: renderedRidge("near", crop, bandTop, drawH),
+      spur: renderedRidge("spur", crop, bandTop, drawH),
+      image: terrainImage,
+      budget: TERRAIN_BUDGET
+    });
+    bakeTerrain();
+  }
+
+  // The same breathing the night plate has. A dot that was a close call between two
+  // inks takes the other one now and then. The first choice is already baked, so only
+  // the ones currently showing their second are drawn.
+  function shimmerDay(now) {
+    if (!dayShimmer || reducedMotion) return;
+    var paths = [];
+    var cells = dayShimmer.cells;
+    for (var i = 0; i < cells.length; i++) {
+      if (flickerOffset(cells[i] * 0.0137, now, 1) < 0.24) continue;
+      var ink = dayShimmer.inks[i];
+      var y = (cells[i] / width) | 0;
+      (paths[ink] || (paths[ink] = new Path2D())).rect(cells[i] - y * width, y, 1, 1);
+    }
+    paths.forEach(function (path, ink) {
+      ctx.fillStyle = dayShimmer.palette[ink];
+      ctx.fill(path);
+    });
+  }
+
   function makeTerrain(luminance, skyline) {
+    dayShimmer = null;
     var total = width * height;
     var paper = new Float32Array(total);
     var activeTheme = theme();
@@ -249,7 +312,7 @@ import {
           continue;
         }
 
-        paper[i] = terrainPaper(luminance[i], state.dark);
+        paper[i] = terrainPaper(luminance[i]);
       }
     }
 
@@ -344,10 +407,7 @@ import {
       terrainInk[t] = ramp[t].ink;
     }
 
-    if (!terrainCanvas) terrainCanvas = document.createElement("canvas");
-    terrainCanvas.width = width;
-    terrainCanvas.height = height;
-    terrainCanvas.getContext("2d").putImageData(terrainImage, 0, 0);
+    bakeTerrain();
   }
 
   // Every lit cell goes into one Path2D and down in a single fill, so the cost
@@ -903,15 +963,13 @@ import {
     ctx.clearRect(0, 0, width, height);
     terrainLight = state.dark ? terrainExposure(celestial) : 1;
     if (terrainShape) {
-      // Snow used to be bare page paper. Give it its own cool surface instead.
-      const highSun = smoothstep(4, 50, celestial.sun.altitude);
-      const snow = [lerp(214,217,highSun),lerp(209,220,highSun),lerp(198,216,highSun)];
-      ctx.fillStyle = state.dark ? "#0b1017" : `rgb(${snow.map(Math.round).join(',')})`;
+      ctx.fillStyle = state.dark ? "#0b1017" : "#f3f0e8";
       ctx.fill(terrainShape);
     }
     ctx.globalAlpha = terrainLight;
     if (terrainCanvas) ctx.drawImage(terrainCanvas, 0, 0);
-    flickerTerrain(now);
+    if (state.dark) flickerTerrain(now);
+    else shimmerDay(now);
     ctx.globalAlpha = 1;
     drawAlpenglow();
     ctx.globalAlpha = terrainLight;
@@ -923,7 +981,7 @@ import {
     drawSatellite(now);
     drawComet(now);
     ctx.globalAlpha = 1;
-    budget.terrainCells = terrainFlicker ? terrainFlicker.index.length : 0;
+    budget.terrainCells = terrainFlicker ? terrainFlicker.index.length : dayShimmer ? dayShimmer.cells.length : 0;
   }
 
   function layoutPlate() {
@@ -1023,7 +1081,8 @@ import {
     for (var x = 0; x < width; x++) terrainShape.lineTo(x, skyline[x]);
     terrainShape.lineTo(width, height);
     terrainShape.closePath();
-    makeTerrain(luminance, skyline);
+    if (state.dark) makeTerrain(luminance, skyline);
+    else makeDay(pixels, skyline, crop, bandTop, drawH);
     makeEdgeDots();
     makeStars();
     updateSky();
@@ -1078,12 +1137,27 @@ import {
 
   function onResize() {
     window.clearTimeout(resizeTimer);
-    resizeTimer = window.setTimeout(build, 180);
+    resizeTimer = window.setTimeout(rebuild, 180);
+  }
+
+  // A ResizeObserver reports once as soon as it is attached, so every visit used to
+  // build the whole mountain twice, the second time at the size it already was.
+  function rebuild() {
+    var hero = document.querySelector(".hero");
+    var bounds = hero && hero.getBoundingClientRect();
+    if (
+      state && bounds &&
+      Math.round(bounds.width) === state.cssWidth &&
+      Math.round(bounds.height) === state.cssHeight &&
+      Math.min(window.devicePixelRatio || 1, MAX_DPR) === state.dpr &&
+      state.dark === isNight()
+    ) return;
+    build();
   }
 
 
   onSkyPhase(function () {
-    window.setTimeout(build, 0);
+    window.setTimeout(rebuild, 0);
   });
 
   listenMedia(motionMedia, function (event) {
@@ -1247,10 +1321,15 @@ import {
     fetch(SKYLINE_SOURCE, { cache: "reload" }).then(function (response) {
       if (!response.ok) throw new Error("failed to load skyline");
       return response.json();
-    })
+    }),
+    // Without these the land is one layer, which is flatter and still right.
+    fetch(RIDGES_SOURCE).then(function (response) {
+      return response.ok ? response.json() : null;
+    }).catch(function () { return null; })
   ])
     .then(function (values) {
       skylineData = values[1];
+      ridgesData = values[2];
       build();
     })
     .catch(function () {

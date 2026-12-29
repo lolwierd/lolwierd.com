@@ -44,7 +44,7 @@
   --rule: rgba(35, 35, 34, 0.16);
   --accent: #9d4429;
   --canvas-ink: #293039;
-  --foot: #443e39;
+  --foot: #3b393e;
   /* Specks of it on their own. After dark a speck the colour of the edge is lost. */
   --loose: var(--foot);
   /* The ground the current inks were chosen against. Usually the page, but not
