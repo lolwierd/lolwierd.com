@@ -90,7 +90,7 @@ function fade(reach) {
 // form: how far to push light and dark apart within the neighbourhood, which is where
 // the modelling comes from. warm and cool: how much of each colour to keep.
 const NEAR = { ...exposure(0.72, 1), form: 0.36, warm: 1.9, cool: 0.35 };
-const ACROSS = { ...exposure(0.62, 0.9), form: 0.8, warm: 1.8, cool: 0.55 };
+const ACROSS = { ...exposure(0.62, 0.9), form: 0.8, warm: 1.8, cool: 0.4 };
 const BEHIND = { ...exposure(0.76, 0.45), form: 0.4, warm: 1, cool: 0.62 };
 
 // Fills `image` with the range and returns the dots that could have gone either way,

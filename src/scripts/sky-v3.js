@@ -45,7 +45,7 @@ import { printRange } from "./terrain-colour.js";
   // at 3000px only reached 1.34MB and softened the dither. The photograph is the
   // site, so it ships whole and is preloaded instead.
   var SOURCE = "/assets/annapurna-circuit.jpg";
-  var SKYLINE_SOURCE = "/assets/annapurna-skyline.json?v=20260817c";
+  var SKYLINE_SOURCE = "/assets/annapurna-skyline.json?v=20261229";
   var MAX_DPR = 2;
   var FIXED_TIME = 21437;
   var VADODARA = { latitude: 22.3072, longitude: 73.1812 };
@@ -874,6 +874,26 @@ import { printRange } from "./terrain-colour.js";
     ctx.globalCompositeOperation = "overlay";
     ctx.fillStyle = wash;
     ctx.fillRect(0, top, width, span);
+
+    // Overlay cannot touch white, so the snow stayed at noon while the rock beside it
+    // went pink. Multiply is the half that reaches it: peach where the sun still is,
+    // and the blue of the open sky below the shadow line.
+    var tint = ctx.createLinearGradient(0, top, 0, height);
+    tint.addColorStop(0, "rgba(255, 186, 150, " + (0.50 * glow).toFixed(3) + ")");
+    tint.addColorStop(at * 0.8, "rgba(255, 196, 164, " + (0.42 * glow).toFixed(3) + ")");
+    tint.addColorStop(Math.min(at + 0.12, 0.99), "rgba(150, 166, 200, " + (0.50 * glow).toFixed(3) + ")");
+    tint.addColorStop(1, "rgba(150, 166, 200, " + (0.50 * glow).toFixed(3) + ")");
+    ctx.globalCompositeOperation = "multiply";
+    ctx.fillStyle = tint;
+    ctx.fillRect(0, top, width, span);
+
+    // And once the sun is under, the land goes blue and dark ahead of the sky, so it
+    // is most of the way to the night plate by the time that takes over.
+    var dusk = 1 - smoothstep(-6, -0.5, altitude);
+    if (dusk > 0.01) {
+      ctx.fillStyle = "rgba(78, 94, 138, " + (0.66 * dusk).toFixed(3) + ")";
+      ctx.fillRect(0, top, width, span);
+    }
     ctx.restore();
   }
 
@@ -1079,6 +1099,9 @@ import { printRange } from "./terrain-colour.js";
     terrainShape = new Path2D();
     terrainShape.moveTo(0, height);
     for (var x = 0; x < width; x++) terrainShape.lineTo(x, skyline[x]);
+    // Straight down the right edge, or the last column is cut on the diagonal and
+    // misses the light everything else gets.
+    terrainShape.lineTo(width, skyline[width - 1]);
     terrainShape.lineTo(width, height);
     terrainShape.closePath();
     if (state.dark) makeTerrain(luminance, skyline);

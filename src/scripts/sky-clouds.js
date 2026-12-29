@@ -47,7 +47,7 @@ function threshold(x, y) {
 }
 // The mountain is the photograph and the photograph is the point. Cloud lying
 // against it is thinned so the ridge still reads through the deck.
-const LAND_DENSITY = 0.58;
+const LAND_DENSITY = 0.42;
 const field = createCloudField();
 
 export function paintClouds(ctx, state, now) {
@@ -97,7 +97,8 @@ export function paintClouds(ctx, state, now) {
     // Paper by day, moonlit snow after dark -- the tone the terrain ramp already
     // prints its lit tier in, so a deck lying on the range belongs to the same
     // plate as the snow it is lying on.
-    const landInk = [0,1,2].map(i => Math.round(lerp([238,233,223][i], [198,210,219][i], night)));
+    // Low sun colours it too, or one cloud turns from peach to white at the ridge.
+    const landInk = [0,1,2].map(i => Math.round(lerp(lerp([238,233,223][i], light[i], low), [198,210,219][i], night)));
     // ImageData is RGBA in memory, so packed little-endian it reads ABGR.
     const landDot = ((255 << 24) | (landInk[2] << 16) | (landInk[1] << 8) | landInk[0]) >>> 0;
     const portrait = state.portrait;

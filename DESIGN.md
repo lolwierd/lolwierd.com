@@ -323,6 +323,13 @@ photograph has some, in the dry grass, rather than everywhere, which only makes 
 blue. `terrain-colour.js` holds all of it. Without the ridge file the land is one
 layer: flatter, still right.
 
+The skyline trace sat a few pixels up in the photograph's own blue sky, which one ink
+hid and colour drew as an outline. It has been re-cut down to the rock.
+
+Low sun is an overlay for the rock and a multiply for the snow, because overlay
+cannot touch white. After sunset the land goes blue and dark ahead of the sky, so the
+night plate has less far to jump.
+
 A visit used to build the whole mountain twice and a change of hour three times,
 always to the same result. It builds once now, which more than pays for the colour.
 
