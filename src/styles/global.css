@@ -382,8 +382,6 @@ a { -webkit-tap-highlight-color: transparent; }
   margin-right: 0.65rem;
 }
 
-:root[data-sky="night"] .site-mark { --sun: #fa8552; }
-
 .site-name a {
   color: inherit;
   text-decoration-color: transparent;

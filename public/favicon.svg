@@ -1,12 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" role="img" aria-label="Ayaan Retiwala">
   <style>
-    :root { color: #212930; --sun: #c64920; }
+    :root { color: #212930; }
     @media (prefers-color-scheme: dark) {
-      :root { color: #f3ead9; --sun: #fa8552; }
+      :root { color: #f3ead9; }
     }
   </style>
   <g id="mark" fill="currentColor">
     <path d="M0 15 6.5 2H10L3.5 15ZM6.5 12 10.75 3.5 16 15H12L10.75 12Z"/>
-    <circle cx="14" cy="2.5" r="2" fill="var(--sun, #c64920)"/>
   </g>
 </svg>
