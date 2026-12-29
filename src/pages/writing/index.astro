@@ -42,7 +42,7 @@ for (const post of posts) {
                   {post.data.draft && <span class="draft"> · draft</span>}
                   {" "}<a class="owner-edit" href={`/admin#${post.id}`}>edit</a>
                 </p>
-                <h2 class="entry-title"><a href={postUrl(post)}>{post.data.title}</a></h2>
+                <h2 class="entry-title"><a href={postUrl(post)} style={`view-transition-name: post-${post.id}`}>{post.data.title}</a></h2>
                 <p class="entry-summary">{post.data.summary}</p>
               </article>
             ))}

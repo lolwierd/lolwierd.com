@@ -59,6 +59,7 @@
 }
 
 .entry-title a {
+  display: inline-block;
   color: var(--ink-strong);
   text-decoration-color: transparent;
   text-underline-offset: 0.18em;
@@ -300,7 +301,12 @@
   border-bottom: 1px solid var(--rule);
 }
 
+.entry-title a,
+.post-header h1 { view-transition-class: post-title; }
+
 .post-header h1 {
+  /* As wide as its words, like the link it arrives from, or it lands stretched. */
+  width: fit-content;
   max-width: 22ch;
   margin: 0;
   color: var(--ink-strong);

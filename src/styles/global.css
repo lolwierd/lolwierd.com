@@ -142,6 +142,27 @@
   :root { --label-lg: 11px; }
 }
 
+/* Between pages the masthead stands still, because it is on the same line on all of
+   them, and a title in the list travels to the top of the piece it names. Browsers
+   without this just change pages. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+
+  .topbar { view-transition-name: masthead; }
+
+  ::view-transition-group(*) {
+    animation-duration: 380ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) { animation-duration: 220ms; }
+
+  /* One title that moves and grows, not two that fade through each other. */
+  ::view-transition-old(.post-title) { display: none; }
+  ::view-transition-new(.post-title) { animation: none; height: auto; }
+}
+
 /* The one place the accent is allowed to fill rather than mark. Selecting text
    is the reader taking hold of it, and the page has exactly one colour. */
 ::selection {
@@ -650,6 +671,23 @@ a { -webkit-tap-highlight-color: transparent; }
   mask: var(--seam-tile) 50% 100% / 960px 64px repeat-x;
   image-rendering: pixelated;
 }
+
+/* living-ink.js redraws what the stylesheet drew, moving, and says so. The canvases
+   reach a little past the edge because that is where the loose ink goes. */
+.ink-edge {
+  --edge-top: 0;
+  position: absolute;
+  top: calc(-1 * var(--seam));
+  left: 0;
+  z-index: 0;
+  width: 100%;
+  height: calc(var(--seam) + 36px);
+  color: var(--page);
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
+.reading-ground[data-inked]::before { display: none; }
 
 .reading-inner {
   width: min(100%, var(--frame));

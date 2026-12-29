@@ -315,7 +315,7 @@ labels.
 
 **The seam.** The range runs 64px past the first viewport and breaks up into
 paper. It is the page colour rising over the plate, not rock drawn onto the page,
-so it is right at every hour without being told the hour. It is error-diffused in
+so it is right at every hour without being told the hour. It is stippled in
 dots the size of the terrain's own, one device pixel, because paper cells any
 larger than the rock's are the LED strip again; that is why there are two tiles. The 64px come out of the photograph's overscan, which sky-v3 was already
 drawing below the canvas and throwing away, so nothing above the fold moved:
@@ -327,7 +327,7 @@ to change.
 reasons already given. They get the foot of the seam across the top and then
 paper. Only the foot: the first half of the tile is solid ink and on its own is a
 slate bar. It fits above the masthead, which stays on the same line on every
-page. It is one tile and no script.
+page.
 
 **One dot each.** The Excloud figures are printed as their own count of dots, at
 the cell the clouds are made of. 4,000 is a hundred by forty. If a number changes,
@@ -350,6 +350,36 @@ link is solid already, because dots over a dithered sky are just more sky.
 **Code is legible first.** Vitesse is drawn for white and for black. On this paper
 its comments were 1.8:1. The hues are kept and their lightness is capped by day
 and floored at night, in writing.css and again in admin.css.
+
+## What moves below the fold, and why
+
+Four things, and each has its own reason. Type holds still.
+
+**The edge of the ink.** The front changes shape in place and a gust crosses it
+left to right about every eleven seconds, tearing it down as it passes and taking
+a few specks with it. The threshold under each dot is fixed and only the tone
+above it moves, so the grain never swims. That is also why the edge is blue noise
+and not the terrain's error diffusion, which reshuffles a whole row when one end of
+it is nudged. On reading pages the loose ink is stopped short of the masthead.
+
+**The tally.** Every plate prints at the same number of dots a second. Twenty land
+at once and four thousand take two seconds, so the wait says what the area says.
+Afterwards only the machines that were running keep working. They dim and never go
+out, because the count has to stay true. The plates are blanked only as they come
+within reach of the window, so the page is whole for anything that reads it
+without scrolling.
+
+**The evening.** Weather, at a cloud's pace.
+
+**Between pages.** The masthead stands still and a title travels from the list to
+the top of its piece. It is the stylesheet asking the browser, and a browser that
+cannot simply changes pages.
+
+The still tiles are the same functions at time zero, printed by
+`node tools/print-tiles.mjs`. Run it after touching `ink-fields.js`, or the page
+jumps when the canvas takes over. Everything runs on the shared loop, which now
+stops altogether when nothing on screen needs it, so a post left open costs
+nothing. Reduced motion keeps the tiles and loads no canvas at all.
 
 ## The faces, as other people see them
 

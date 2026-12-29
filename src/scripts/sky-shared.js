@@ -8,49 +8,9 @@
 //
 // Everything here is the single definition the layers share.
 
-export function clamp(value, min, max) {
-  return value < min ? min : value > max ? max : value;
-}
+import { clamp, smoothstep, lerp, hash, hash2, hashUnit, bayerThreshold } from "./dither-math.js";
 
-export function smoothstep(a, b, value) {
-  var t = clamp((value - a) / (b - a), 0, 1);
-  return t * t * (3 - 2 * t);
-}
-
-export function lerp(a, b, t) {
-  return a + (b - a) * t;
-}
-
-// Integer hash: stable across platforms, for grid coordinates and seeds.
-export function hash(value) {
-  value = Math.imul(value ^ (value >>> 16), 2246822507);
-  value = Math.imul(value ^ (value >>> 13), 3266489909);
-  return ((value ^ (value >>> 16)) >>> 0) / 4294967296;
-}
-
-export function hash2(x, y, seed) {
-  return hash(Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(seed | 0, 2246822519));
-}
-
-// Float hash, for callers that seed from fractional values -- the integer hash
-// truncates those and neighbouring inputs collide.
-export function hashUnit(n) {
-  var v = Math.sin(n * 127.1) * 43758.5453;
-  return v - Math.floor(v);
-}
-
-var BAYER_8 = [
-  0,48,12,60,3,51,15,63,32,16,44,28,35,19,47,31,
-  8,56,4,52,11,59,7,55,40,24,36,20,43,27,39,23,
-  2,50,14,62,1,49,13,61,34,18,46,30,33,17,45,29,
-  10,58,6,54,9,57,5,53,42,26,38,22,41,25,37,21
-];
-
-export function bayerThreshold(x, y) {
-  var px = ((Math.floor(x) % 8) + 8) % 8;
-  var py = ((Math.floor(y) % 8) + 8) % 8;
-  return BAYER_8[py * 8 + px] / 64;
-}
+export { clamp, smoothstep, lerp, hash, hash2, hashUnit, bayerThreshold };
 
 // sky-v3 owns the scene geometry and publishes it for the layers above.
 export function baseState() {
@@ -232,13 +192,14 @@ function pump(now) {
   for (var i = 0; i < callbacks.length; i++) {
     // Painters stand down while the page is moving; anything that follows the
     // scroll has to keep up with it, or it is the jank.
+    if (callbacks[i].asleep) continue;
     if (scrolling && !callbacks[i].whileScrolling) continue;
     callbacks[i](sceneTime);
   }
 }
 
 function resume() {
-  if (raf || !callbacks.length || motionMedia.matches || document.hidden) return;
+  if (raf || !callbacks.some(isAwake) || motionMedia.matches || document.hidden) return;
   raf = window.requestAnimationFrame(pump);
 }
 
@@ -251,10 +212,28 @@ function halt() {
   raf = 0;
 }
 
+function isAwake(callback) {
+  return !callback.asleep;
+}
+
+// The hero's layers register and forget. Something further down the page, or on a
+// page of prose, takes the handle and sleeps while it is out of view; when nothing
+// is awake the loop stops altogether, so a post left open costs nothing.
 export function onFrame(callback, whileScrolling) {
   callback.whileScrolling = !!whileScrolling;
+  callback.asleep = false;
   callbacks.push(callback);
   resume();
+  return {
+    sleep: function () {
+      callback.asleep = true;
+      if (!callbacks.some(isAwake)) halt();
+    },
+    wake: function () {
+      callback.asleep = false;
+      resume();
+    }
+  };
 }
 
 document.addEventListener("visibilitychange", function () {

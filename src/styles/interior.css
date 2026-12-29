@@ -37,6 +37,18 @@
   image-rendering: pixelated;
 }
 
+.page > .ink-edge {
+  --edge-top: 32;
+  top: 0;
+  z-index: -1;
+  /* Enough for the loose ink to fall, and short of the name under it. */
+  height: calc(var(--band) + 18px);
+  color: var(--foot);
+}
+
+.page[data-inked]::before,
+.page[data-inked]::after { display: none; }
+
 .page-frame {
   width: min(100%, var(--frame));
   margin: 0 auto;
@@ -72,6 +84,7 @@
    the width of the band and nowhere else. */
 @media (max-width: 760px) {
   .page { --band: 24px; }
+  .page > .ink-edge { --edge-top: 40; }
   .page-frame { padding-top: calc(var(--band) + 0.9rem); }
   .page-opening > * + * { margin-top: 1.1rem; }
 }
