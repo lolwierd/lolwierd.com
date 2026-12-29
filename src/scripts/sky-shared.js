@@ -192,7 +192,7 @@ function pump(now) {
   for (var i = 0; i < callbacks.length; i++) {
     // Painters stand down while the page is moving; anything that follows the
     // scroll has to keep up with it, or it is the jank.
-    if (callbacks[i].asleep) continue;
+    if (!isAwake(callbacks[i])) continue;
     if (scrolling && !callbacks[i].whileScrolling) continue;
     callbacks[i](sceneTime);
   }
@@ -212,18 +212,41 @@ function halt() {
   raf = 0;
 }
 
-function isAwake(callback) {
-  return !callback.asleep;
+// The sky is only painted while there is any of it to see. It used to go on at full
+// rate behind the whole page, five layers of it, so everything below the hero was
+// scrolling against a sky nobody was looking at. The canvases keep their last frame,
+// and scene time stops with the loop, so it is simply there again on the way back.
+var skyInView = true;
+var skyFrame = document.querySelector(".hero");
+
+if (skyFrame && "IntersectionObserver" in window) {
+  new IntersectionObserver(function (entries) {
+    skyInView = entries[entries.length - 1].isIntersecting;
+    if (callbacks.some(isAwake)) resume();
+    else halt();
+  }, { rootMargin: "120px" }).observe(skyFrame);
 }
 
-// The hero's layers register and forget. Something further down the page, or on a
-// page of prose, takes the handle and sleeps while it is out of view; when nothing
-// is awake the loop stops altogether, so a post left open costs nothing.
+function isAwake(callback) {
+  return callback.anywhere ? !callback.asleep : skyInView;
+}
+
+// The hero's layers register and forget.
 export function onFrame(callback, whileScrolling) {
   callback.whileScrolling = !!whileScrolling;
-  callback.asleep = false;
   callbacks.push(callback);
   resume();
+}
+
+// Something further down the page, or on a page of prose, is not the sky's business
+// and minds its own visibility. It starts asleep and takes a handle to wake itself
+// with. When nothing is awake the loop stops altogether, so a post left open costs
+// nothing. These run through a scroll, because they are what is being scrolled past.
+export function onFrameAnywhere(callback) {
+  callback.anywhere = true;
+  callback.asleep = true;
+  callback.whileScrolling = true;
+  callbacks.push(callback);
   return {
     sleep: function () {
       callback.asleep = true;

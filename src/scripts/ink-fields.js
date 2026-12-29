@@ -3,7 +3,9 @@
 //
 // Only the arithmetic is here, with no DOM in it, because it is run twice. The
 // still tiles in public/assets are these functions at time zero, printed to PNG by
-// tools/print-tiles.mjs. living-ink.js runs the same functions forward from zero.
+// tools/print-tiles.mjs. living-ink.js runs them forward from zero, on the graphics
+// card, from the same wave tables: the shaders in ink-gl.js are these functions in
+// the other language. Change one and change the other.
 // So the page is finished before any script arrives, reduced motion keeps exactly
 // that picture, and when the canvas takes over there is nothing to see happen.
 //
@@ -103,12 +105,15 @@ function waves(frequencies, seed, slowest, fastest) {
     speed: (i % 2 ? -1 : 1) * (slowest + (fastest - slowest) * (i / Math.max(1, frequencies.length - 1)))
   }));
   const power = Math.sqrt(list.reduce((sum, w) => sum + (w.amplitude * w.amplitude) / 2, 0));
-  return (turn, seconds) => {
-    let value = 0;
-    for (const w of list) {
-      value += w.amplitude * Math.sin(w.frequency * turn + w.phase + w.speed * seconds);
+  return {
+    list: list.map((w) => ({ ...w, amplitude: w.amplitude / power })),
+    at(turn, seconds) {
+      let value = 0;
+      for (const w of this.list) {
+        value += w.amplitude * Math.sin(w.frequency * turn + w.phase + w.speed * seconds);
+      }
+      return value;
     }
-    return value / power;
   };
 }
 
@@ -117,11 +122,13 @@ function waves(frequencies, seed, slowest, fastest) {
 export const EDGE_TILE = 960;
 export const EDGE_HEIGHT = 64;
 
-const front = waves([2, 3, 5, 7, 11, 17, 23, 37, 53, 71], 11, 0.16, 1.1);
+export const front = waves([2, 3, 5, 7, 11, 17, 23, 37, 53, 71], 11, 0.24, 1.7);
+
+export const EDGE_REACH = 0.1;
 
 // How far the front sits from its mean at x, as a fraction of the tile's height.
 export function edgeOffset(x, seconds) {
-  return front((x / EDGE_TILE) * Math.PI * 2, seconds) * 0.1;
+  return front.at((x / EDGE_TILE) * Math.PI * 2, seconds) * EDGE_REACH;
 }
 
 // Tone of the paper from the top of the tile to the foot, before the front bends it.
@@ -161,17 +168,17 @@ export function isPaper(height, bend, level) {
 export const EVENING_WIDTH = 480;
 export const EVENING_HEIGHT = 320;
 
-const horizon = waves([1, 2, 3], 4, 0.13, 0.34);
-const bank = waves([2, 3, 5], 9, 0.18, 0.45);
-const body = waves([2, 5, 7], 23, 0.25, 0.55);
+export const horizon = waves([1, 2, 3], 4, 0.13, 0.34);
+export const bank = waves([2, 3, 5], 9, 0.18, 0.45);
+export const body = waves([2, 5, 7], 23, 0.25, 0.55);
 
 // Per column, because nothing in it depends on the row.
 export function eveningColumn(x, seconds) {
   const turn = (x / EVENING_WIDTH) * Math.PI * 2;
   return {
-    horizon: horizon(turn, seconds) * 0.07,
-    bank: 0.42 - bank(turn, seconds) * 0.05,
-    weight: 0.13 * clamp(1 + 0.75 * body(turn, seconds), 0.1, 2.2)
+    horizon: horizon.at(turn, seconds) * 0.07,
+    bank: 0.42 - bank.at(turn, seconds) * 0.05,
+    weight: 0.13 * clamp(1 + 0.75 * body.at(turn, seconds), 0.1, 2.2)
   };
 }
 
@@ -181,7 +188,8 @@ export function eveningTone(column, height) {
   return Math.min(0.72, sky + column.weight * Math.exp(-away * away));
 }
 
-// The sky's own ordered dither, with the clouds' eighth of a hash in it.
+// The sky's own ordered dither, with the eighth of noise the clouds have in it. In
+// 255ths, because that is what a texture holds and both printers have to agree.
 export function eveningThreshold(x, y) {
-  return bayerThreshold(x, y) * 0.875 + hash2(x, y, 5) * 0.125;
+  return Math.round((bayerThreshold(x, y) * 0.875 + ((blueLevel(x, y) + 0.5) / LEVELS) * 0.125) * 255);
 }

@@ -26,7 +26,7 @@ for (const [name, scale] of [["seam.png", 1], ["seam-2x.png", 2]]) {
 
 const columns = Array.from({ length: EVENING_WIDTH }, (_, x) => eveningColumn(x, 0));
 print("evening.png", EVENING_WIDTH, EVENING_HEIGHT, (x, y) =>
-  eveningTone(columns[x], (y + 0.5) / EVENING_HEIGHT) > eveningThreshold(x, y)
+  eveningTone(columns[x], (y + 0.5) / EVENING_HEIGHT) * 255 > eveningThreshold(x, y)
 );
 
 // A one-bit PNG with a transparent zero, which is all a mask needs.

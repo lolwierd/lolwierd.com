@@ -355,12 +355,20 @@ and floored at night, in writing.css and again in admin.css.
 
 Four things, and each has its own reason. Type holds still.
 
-**The edge of the ink.** The front changes shape in place. Now and then a gust
-crosses it left to right, tearing it down as it passes and taking a few specks with
-it, and then the air rests for seven to ten seconds. The threshold under each dot is fixed and only the tone
-above it moves, so the grain never swims. That is also why the edge is blue noise
-and not the terrain's error diffusion, which reshuffles a whole row when one end of
-it is nudged. On reading pages the loose ink is stopped short of the masthead.
+**The edge of the ink.** The front changes shape in place, slowly and all the time,
+and a few specks are always coming away from it. The threshold under each dot is
+fixed and only the tone above it moves, so the grain never swims. That is also why
+the edge is blue noise and not the terrain's error diffusion, which reshuffles a
+whole row when one end of it is nudged. On reading pages the loose ink is stopped
+short of the masthead. Gusts were tried and taken out: a wave tearing across the
+whole front is an event, and it kept landing just as somebody first scrolled to it.
+
+These keep moving while the page scrolls, and are already moving when you reach
+them. The sky's canvases are the size of the screen and still stand down for a
+scroll, but a strip that freezes under a moving hand is worse than anything
+stopping it saves. The edge and the evening are drawn on the graphics card at the
+display's own rate: printed a dot at a time in the page's thread they managed
+fifteen frames a second, and the specks hopped.
 
 **The tally.** Every plate prints at the same number of dots a second. Twenty land
 at once and four thousand take two seconds, so the wait says what the area says.
@@ -378,9 +386,14 @@ cannot simply changes pages.
 
 The still tiles are the same functions at time zero, printed by
 `node tools/print-tiles.mjs`. Run it after touching `ink-fields.js`, or the page
-jumps when the canvas takes over. Everything runs on the shared loop, which now
-stops altogether when nothing on screen needs it, so a post left open costs
-nothing. Reduced motion keeps the tiles and loads no canvas at all.
+jumps when the canvas takes over. The shaders in `ink-gl.js` are the same functions
+again, so a change to one is a change to both. Where there is no graphics card, and
+under reduced motion, the tiles simply stay.
+
+Everything runs on the shared loop, and the loop now stops when nothing on screen
+needs it. That includes the sky: it used to paint all five layers at full rate
+behind the whole page, so everything under the hero scrolled against a sky nobody
+could see.
 
 ## The faces, as other people see them
 
