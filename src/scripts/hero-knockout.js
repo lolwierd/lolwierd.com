@@ -19,7 +19,7 @@ import { onFrame, motionMedia } from "./sky-shared.js";
   var copy = document.querySelector(".hero-copy");
   if (!canvas || !copy) return;
 
-  var parts = copy.querySelectorAll("h1, p, .hero-action");
+  var parts = copy.querySelectorAll("h1, h2, p, .hero-action");
   var range = document.createRange();
   // The sun's corona and the moon's rim pixels reach a little past the disc.
   var REACH = 6;

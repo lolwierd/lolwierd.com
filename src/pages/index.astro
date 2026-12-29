@@ -18,14 +18,52 @@ import "../styles/home.css";
           i work on CI runners at <a class="hero-where" href="https://www.warpbuild.com" target="_blank" rel="noreferrer">WarpBuild</a>. before that,
           i spent three years building Excloud’s public cloud, from QEMU/KVM and storage to customer APIs.
         </p>
+
+        <!-- data-spot is x, y and the two radii of each one in the photograph. -->
+        <div class="peaks" aria-live="polite">
+          <section data-spot="1514 1010 330 330" hidden>
+            <h2>Jinjang</h2>
+            <p>
+              6,111&nbsp;m, about 6 km away. the photo is tagged Annapurna&nbsp;I, but Annapurna&nbsp;I isn’t in it.
+              this is the view east from Thorong High Camp, on the Annapurna Circuit.
+            </p>
+          </section>
+          <section data-spot="620 690 480 270" hidden>
+            <h2>Purbung</h2>
+            <p>
+              6,500&nbsp;m. in 2021 two climbers walked up from the lodges just below here and reported the
+              first ascent. the American Alpine Journal later ran a correction: someone had already
+              been up in 2017.
+            </p>
+          </section>
+          <section data-spot="1960 1040 300 300" hidden>
+            <h2>no name</h2>
+            <p>
+              5,902&nbsp;m. there are seven summits along the top of this photo, and only two of them have
+              a name on OpenStreetMap. this isn’t one of them.
+            </p>
+          </section>
+          <section data-spot="2400 1620 900 600" hidden>
+            <h2>you are here</h2>
+            <p>
+              Thorong High Camp, about 4,890&nbsp;m. Thorong La, the 5,416&nbsp;m pass everyone walks up here
+              for, is behind you. the photo is flipped on this page, so don’t navigate by it.
+            </p>
+          </section>
+        </div>
       </div>
     </div>
-    <button class="watch-sky" data-watch-sky>
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-        <path d="M1 6V1h5m4 0h5v5m0 4v5h-5m-4 0H1v-5" />
-      </svg>
-      watch the sky
-    </button>
+    <div class="hero-tools">
+      <button data-peaks-open>which mountain is this?</button>
+      <button data-peaks-close hidden>back</button>
+      <button data-peaks-next hidden>next</button>
+      <button class="watch-sky" data-watch-sky>
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M1 6V1h5m4 0h5v5m0 4v5h-5m-4 0H1v-5" />
+        </svg>
+        watch the sky
+      </button>
+    </div>
   </header>
 
   <main class="reading-ground">
@@ -195,5 +233,6 @@ import "../styles/home.css";
 
   <script>
     import "../scripts/ink-edge.js";
+    import "../scripts/peaks.js";
   </script>
 </BaseLayout>

@@ -24,6 +24,7 @@ import {
   effects,
   motionMedia
 } from "./sky-shared.js";
+import { lightAt } from "./mountain-light.js";
 import { drawShimmer, printRange } from "./terrain-colour.js";
 
 (function () {
@@ -870,6 +871,33 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     return across * width - 0.5;
   }
 
+  function screenYOf(sourceY, crop) {
+    return state.bandTop + ((sourceY - crop.sy) / crop.sh) * state.drawHeight;
+  }
+
+  // Shades the land around the light. By night the whole range has been drawn brighter
+  // first, and `kept` is how much of that everything outside the light keeps.
+  function shadeAround(light, kept) {
+    var crop = state.crop;
+    var rx = (light.rx / crop.sw) * width;
+    var ry = (light.ry / crop.sh) * state.drawHeight;
+    var ink = state.dark ? "11, 16, 23" : "58, 72, 112";
+    var depth = state.dark ? 1 - kept * (1 - 0.4 * light.strength) : 0.8 * light.strength;
+    var shade = ctx.createRadialGradient(0, 0, rx * 0.35, 0, 0, rx);
+    shade.addColorStop(0, "rgba(" + ink + ", 0)");
+    shade.addColorStop(0.55, "rgba(" + ink + ", " + (depth * 0.18).toFixed(3) + ")");
+    shade.addColorStop(1, "rgba(" + ink + ", " + depth.toFixed(3) + ")");
+
+    ctx.save();
+    ctx.clip(terrainShape);
+    ctx.globalCompositeOperation = state.dark ? "source-over" : "multiply";
+    ctx.translate(screenXOf(light.x, crop), screenYOf(light.y, crop));
+    ctx.scale(1, ry / rx);
+    ctx.fillStyle = shade;
+    ctx.fillRect(-2 * width, (-2 * height * rx) / ry, 4 * width, (4 * height * rx) / ry);
+    ctx.restore();
+  }
+
   function drawLodges(now) {
     if (!state.dark) return;
 
@@ -900,7 +928,7 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
       if (lodge.sy < crop.sy || lodge.sy > crop.sy + crop.sh) continue;
 
       var x = Math.round(screenXOf(lodge.sx, crop));
-      var y = Math.round(bandTop + ((lodge.sy - crop.sy) / crop.sh) * drawH);
+      var y = Math.round(screenYOf(lodge.sy, crop));
       if (x < 0 || x >= width || y < 0 || y >= height) continue;
       if (y <= state.skyline[x]) continue; // in the sky, not on the ground
 
@@ -929,7 +957,9 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     if (!state || !terrainCanvas) return;
     ctx.globalAlpha = 1;
     ctx.clearRect(0, 0, width, height);
-    terrainLight = state.dark ? terrainExposure(celestial) : 1;
+    var ambient = state.dark ? terrainExposure(celestial) : 1;
+    var light = lightAt(now);
+    terrainLight = light ? lerp(ambient, 1, light.strength) : ambient;
     if (terrainShape) {
       ctx.fillStyle = state.dark ? "#0b1017" : "#f3f0e8";
       ctx.fill(terrainShape);
@@ -940,6 +970,8 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     else if (!reducedMotion) drawShimmer(ctx, dayShimmer, width, now);
     ctx.globalAlpha = 1;
     drawAlpenglow();
+    if (light) shadeAround(light, ambient / terrainLight);
+    terrainLight = ambient;
     ctx.globalAlpha = terrainLight;
     drawEdge(now);
     ctx.globalAlpha = 1;
@@ -1144,6 +1176,18 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
     build: build,
     step: function (now) {
       drawFrame(reducedMotion ? FIXED_TIME : now == null ? sceneNow() : now);
+    },
+    // Where a point of the photograph is, in the hero's css pixels.
+    place: function (sourceX, sourceY) {
+      if (!state) return null;
+      return { x: screenXOf(sourceX, state.crop) / dpr, y: screenYOf(sourceY, state.crop) / dpr };
+    },
+    // Whether an ellipse in the photograph covers a point on the land.
+    covers: function (spot, cssX, cssY) {
+      if (!state || cssY * dpr <= state.skyline[Math.round(cssX * dpr)]) return false;
+      var dx = (cssX * dpr - screenXOf(spot.x, state.crop)) / ((spot.rx / state.crop.sw) * width);
+      var dy = (cssY * dpr - screenYOf(spot.y, state.crop)) / ((spot.ry / state.crop.sh) * state.drawHeight);
+      return dx * dx + dy * dy < 0.6;
     },
     // Move the sky to a moment: "dawn", "dusk", "night", "noon", or null to go
     // back to the real hour over Vadodara.

@@ -496,13 +496,14 @@ a { -webkit-tap-highlight-color: transparent; }
 
 .hero-copy {
   --hero-copy-top: clamp(5.5rem, 14vh, 9.5rem);
+  position: relative;
   align-self: start;
   width: min(100%, 37rem);
   /* hero-clearance.js sets --hero-copy-lift so the copy clears the ridge. */
   margin-top: max(0px, calc(var(--hero-copy-top) - var(--hero-copy-lift, 0px)));
 }
 
-.hero-copy h1 {
+.hero-copy :is(h1, h2) {
   /* Wide enough for "from the machine up." to hold one line. At 11ch it wrapped
      again after the <br>, leaving "from the" dangling as a two-word orphan. */
   max-width: 21ch;
@@ -549,7 +550,7 @@ a { -webkit-tap-highlight-color: transparent; }
   --ink-faint: #b8b2a6;
 }
 
-.hero-copy > p {
+.hero-copy p {
   max-width: 31rem;
   margin: clamp(1.25rem, 2.5vh, 1.8rem) 0 0;
   color: var(--ink);
@@ -580,7 +581,7 @@ a { -webkit-tap-highlight-color: transparent; }
 
 /* The headline is set at three times the size, and a one-pixel cut around its
    strokes reads as a fringe rather than a gap. */
-.hero-copy h1[data-knockout] {
+.hero-copy :is(h1, h2)[data-knockout] {
   text-shadow:
     2px 0 var(--knockout), -2px 0 var(--knockout),
     0 2px var(--knockout), 0 -2px var(--knockout),
@@ -719,7 +720,7 @@ a { -webkit-tap-highlight-color: transparent; }
     width: min(100%, 35rem);
   }
 
-  .hero-copy h1 {
+  .hero-copy :is(h1, h2) {
     font-size: clamp(2.7rem, 3.55vw, 3.55rem);
   }
 }
@@ -784,13 +785,13 @@ a { -webkit-tap-highlight-color: transparent; }
   width: min(100%, 35rem);
 }
 
-.portfolio-hero .hero-copy h1 {
+.portfolio-hero .hero-copy :is(h1, h2) {
   font-size: clamp(2.8rem, min(4.15vw, 6.3vh), 3.85rem);
   line-height: 1.01;
   letter-spacing: -0.04em;
 }
 
-.portfolio-hero .hero-copy > p {
+.portfolio-hero .hero-copy p {
   max-width: 29rem;
   margin-top: clamp(0.85rem, 1.9vh, 1.25rem);
   font-size: clamp(0.94rem, 1.12vw, 1.05rem);
@@ -798,8 +799,8 @@ a { -webkit-tap-highlight-color: transparent; }
 }
 
 @media (max-width: 760px) {
-  .portfolio-hero .hero-copy h1 { font-size: clamp(1.8rem, 9.2vw, 2.8rem); }
-  .portfolio-hero .hero-copy > p { max-width: 25rem; }
+  .portfolio-hero .hero-copy :is(h1, h2) { font-size: clamp(1.8rem, 9.2vw, 2.8rem); }
+  .portfolio-hero .hero-copy p { max-width: 25rem; }
 }
 
 @media (max-width: 520px) {
@@ -813,15 +814,22 @@ a { -webkit-tap-highlight-color: transparent; }
 .hero-nav a[aria-current="page"] { color: var(--ink-strong); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 5px; }
 @media (max-width: 760px) {
   .hero-copy { margin-top: max(1.5rem, calc(3rem - var(--hero-copy-lift, 0px))); width: min(100%, 25rem); }
-  .hero-copy h1 { max-width: 21ch; font-size: clamp(1.9rem, 8.3vw, 2.55rem); line-height: 1.05; }
-  .hero-copy > p { font-size: 15px; max-width: 23rem; }
+  .hero-copy :is(h1, h2) { max-width: 21ch; font-size: clamp(1.9rem, 8.3vw, 2.55rem); line-height: 1.05; }
+  .hero-copy p { font-size: 15px; max-width: 23rem; }
 }
-.watch-sky {
+.hero-tools {
   position: absolute;
   /* In line with the end of the navigation. */
   right: calc(max(var(--gutter), (100% - var(--frame)) / 2 + var(--gutter)) - 0.5rem);
   bottom: calc(var(--seam) + max(1rem, env(safe-area-inset-bottom)));
   z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 1.25rem;
+}
+
+.hero-tools button {
   display: flex;
   align-items: center;
   gap: 0.65rem;
@@ -835,11 +843,27 @@ a { -webkit-tap-highlight-color: transparent; }
   cursor: pointer;
 }
 
-.watch-sky svg { filter: drop-shadow(0 0 2px #1c1815) drop-shadow(0 0 4px #1c1815); }
-.watch-sky:hover { color:#fff; }
+.hero-tools button[hidden] { display: none; }
+.hero-tools button:hover { color: #fff; }
+.hero-tools svg { filter: drop-shadow(0 0 2px #1c1815) drop-shadow(0 0 4px #1c1815); }
+
+/* The mountains speak from where the headline was. */
+.peaks {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+
+.hero-copy > :not(.peaks) { transition: opacity 350ms ease; }
+:root[data-peaks] .hero-copy > :not(.peaks) { opacity: 0; }
+.peaks section { animation: peak-in 700ms 250ms ease both; }
+
+@keyframes peak-in { from { opacity: 0; } }
+
 .sky-return { position:fixed; right:max(1rem, env(safe-area-inset-right)); top:max(1rem, env(safe-area-inset-top)); z-index:50; width:44px; height:44px; padding:0; border:0; color:var(--ink); background:none; font:26px/1 var(--sans); cursor:pointer; opacity:0.65; }
 .sky-return:hover, .sky-return:focus-visible { opacity:1; }
-:root[data-sky-focus] .watch-sky { opacity:0; pointer-events:none; }
+:root[data-sky-focus] .hero-tools { opacity:0; pointer-events:none; }
 :root[data-sky-focus], :root[data-sky-focus] body { overflow:hidden; }
 :root[data-sky-focus] .hero .topbar, :root[data-sky-focus] .hero-copy { opacity:0 !important; pointer-events:none; }
 :root[data-sky-focus] .sky-readout, :root[data-sky-focus] .sky-toast, :root[data-sky-focus] .sky-sheet { visibility:hidden; }

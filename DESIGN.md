@@ -334,6 +334,21 @@ always to the same result. It builds once now, which more than pays for the colo
 
 The moon by day is pale. It was an olive-grey, which read as a rock.
 
+## Which mountain it is
+
+"which mountain is this?" puts the range in shade, lights one mountain, and gives its
+name the headline's place. No labels, leader lines or tooltips: those were mocked up
+and turned the scene into a diagram. The light is the pointer. Clicking a mountain
+does the same thing. The copy and each mountain's place in the photograph are in
+`index.astro`.
+
+The photograph is tagged Annapurna I and Annapurna I is not in it. The skyline trace was
+matched against SRTM elevation data from 6,806 viewpoints around the circuit. One fits:
+28.7834 N, 83.9667 E, at Thorong High Camp, a 32 mm lens facing 88 degrees, with a
+median error of 4 pixels in 3,000. The next best place is three times worse. Names and
+heights are from OpenStreetMap at the coordinates that gives. Purbung's climbing history
+is from the American Alpine Journal, 2022 and 2024.
+
 ## Below the fold
 
 Plain. Names and dates in the margin, sentences beside them, a hairline between
