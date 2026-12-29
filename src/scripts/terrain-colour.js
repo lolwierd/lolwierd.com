@@ -2,19 +2,23 @@
 // divide the land into three depths, each with its own light and haze. DESIGN.md has
 // the reasoning.
 
-import { clamp, flickerOffset, smoothstep } from "./sky-shared.js";
+import { bayerThreshold, clamp, flickerOffset, smoothstep } from "./sky-shared.js";
 
 const INKS = [
   // snow into shade
-  "#f7e6cf", "#ecd0b0", "#f3f0e8", "#dbe3e6", "#bccdd8", "#96afc3", "#6e8ca8", "#4c6885", "#33475f", "#212c3a",
-  "#84a9ca", "#5b84ab", "#3e6087",
+  "#f3f0e8", "#dbe3e6", "#bccdd8", "#96afc3", "#6e8ca8", "#4c6885", "#33475f", "#212c3a",
   // rock, earth and dry grass
   "#231e1c", "#40312a", "#66483a", "#8f5a32", "#b97f42", "#d9b47c",
   // scree, and the air
   "#857f7a", "#b1aaa0", "#6b6173", "#a7b4bd", "#7f909e"
 ];
 
-const RGB = INKS.map((ink) => [1, 3, 5].map((at) => parseInt(ink.slice(at, at + 2), 16)));
+// The far peaks, from shade to sunlit snow.
+const FAR_INKS = ["#31415e", "#597294", "#90a4be", "#d5d1d2", "#f7e8d5"];
+
+const toRgb = (ink) => [1, 3, 5].map((at) => parseInt(ink.slice(at, at + 2), 16));
+const RGB = INKS.map(toRgb);
+const FAR = FAR_INKS.map(toRgb);
 const AIR = [203, 211, 217];
 
 // For every colour at five bits a channel: the nearest ink, the runner-up, and whether
@@ -78,15 +82,14 @@ function fade(reach) {
   return Float32Array.from({ length: Math.ceil(reach * 6) }, (_, d) => Math.exp(-d / reach));
 }
 
-// The colour is in the distance: the near ground is close to plain ink and the peaks get
-// the sun. form: how far to push light and dark apart locally. warm, cool: saturation of
-// each. glow, cold: what sunlit and shaded ground is tinted by.
-const NEAR = { ...exposure(0.82, 0.35), form: 0.36, warm: 0.6, cool: 0.2, glow: [20, 7, -16], cold: [-3, 0, 9] };
-const ACROSS = { ...exposure(0.7, 0.45), form: 0.8, warm: 0.7, cool: 0.35, glow: [20, 7, -16], cold: [-3, 0, 9] };
-const BEHIND = { ...exposure(0.79, 1), form: 0.5, warm: 1.5, cool: 0.9, glow: [6, -9, -32], cold: [-4, 0, 10] };
+// The near ground is close to plain ink, so that the colour is in the distance. form: how
+// far to push light and dark apart locally. warm, cool: saturation of each.
+const NEAR = { ...exposure(0.82, 0.35), form: 0.36, warm: 0.6, cool: 0.2 };
+const ACROSS = { ...exposure(0.7, 0.45), form: 0.8, warm: 0.7, cool: 0.35 };
 
-// Fills `image` and returns the dots that were a close call between two inks.
-export function printRange({ pixels, width, height, skyline, near, spur, image, budget }) {
+// Fills `image` and returns the dots that were a close call between two inks. `dot` is the
+// size of the far peaks' dots.
+export function printRange({ pixels, width, height, skyline, near, spur, image, dot, budget }) {
   const { first, second, close } = inkTables();
   const out = image.data;
   const around = neighbourhood(pixels, width, height);
@@ -97,30 +100,35 @@ export function printRange({ pixels, width, height, skyline, near, spur, image, 
   let beyond = new Float32Array(stride);
   const loose = [];
   const behindNear = fade(height * 0.045);
-  const behindBoth = fade(height * 0.075);
+  const far = farPeaks({ pixels, width, height, skyline, near, spur, around, dot });
   const depth = height * 0.34;
 
   for (let y = 0; y < height; y++) {
+    const peak = far.row(y);
     const ground = around.row(y);
     for (let x = 0; x < width; x++) {
       if (y < skyline[x]) continue;
       const p = (y * width + x) * 4;
+      if (y < near[x] && y < spur[x]) {
+        const ink = peak(x);
+        out[p] = ink[0];
+        out[p + 1] = ink[1];
+        out[p + 2] = ink[2];
+        out[p + 3] = 255;
+        continue;
+      }
+
       const r = pixels[p];
       const g = pixels[p + 1];
       const b = pixels[p + 2];
       const raw = 0.3 * r + 0.59 * g + 0.11 * b;
 
-      let land;
+      let land = NEAR;
       let air = 0;
-      if (y >= near[x]) {
-        land = NEAR;
-      } else if (y >= spur[x]) {
+      if (y < near[x]) {
         land = ACROSS;
         const down = (y - spur[x]) / depth;
         air = 0.05 + (down < 1 ? 0.2 * (1 - down) * (1 - down) : 0) + 0.2 * (behindNear[near[x] - y] || 0);
-      } else {
-        land = BEHIND;
-        air = 0.2 + 0.22 * (behindBoth[(spur[x] < near[x] ? spur[x] : near[x]) - y] || 0);
       }
 
       let at = ((raw + (raw - ground(x)) * land.form) * STEPS / 255) | 0;
@@ -130,11 +138,10 @@ export function printRange({ pixels, width, height, skyline, near, spur, image, 
       const lit = land.lit[at];
       const shade = land.shade[at];
       const haze = air * land.clear[at];
-      const { glow, cold } = land;
 
-      let red = light + (r - raw) * chroma + glow[0] * lit + cold[0] * shade;
-      let green = light + (g - raw) * chroma + glow[1] * lit + cold[1] * shade;
-      let blue = light + (b - raw) * chroma + glow[2] * lit + cold[2] * shade;
+      let red = light + (r - raw) * chroma + 20 * lit - 3 * shade;
+      let green = light + (g - raw) * chroma + 7 * lit;
+      let blue = light + (b - raw) * chroma - 16 * lit + 9 * shade;
       const e = (x + 2) * 3;
       red += (AIR[0] - red) * haze + here[e];
       green += (AIR[1] - green) * haze + here[e + 1];
@@ -175,6 +182,51 @@ export function printRange({ pixels, width, height, skyline, near, spur, image, 
     shimmer.inks[k] = loose[k * step * 2 + 1];
   }
   return shimmer;
+}
+
+// The far peaks are printed the way the sky is, in ordered dots of its kind. In the finer
+// print of the near ground they came out as flat patches and looked cut out.
+function farPeaks({ pixels, width, height, skyline, near, spur, around, dot }) {
+  const inks = new Array(Math.ceil(width / dot));
+  const haze = fade(height * 0.075);
+  const read = (x) => inks[(x / dot) | 0];
+  let done = -1;
+
+  return {
+    row(y) {
+      const cy = Math.floor(y / dot);
+      if (cy === done) return read;
+      done = cy;
+      const ground = around.row(y);
+      for (let cx = 0; cx < inks.length; cx++) {
+        const x = Math.min(cx * dot, width - 1);
+        let ridge = height;
+        let foot = 0;
+        for (let i = x; i < Math.min(x + dot, width); i++) {
+          ridge = Math.min(ridge, skyline[i]);
+          foot = Math.max(foot, Math.min(near[i], spur[i]));
+        }
+        if (y + dot <= ridge || y >= foot) continue;
+
+        // The photograph's sky shows in the first pixels under the ridge, so read below them.
+        const top = Math.max(cy * dot, ridge + 2 * dot);
+        let sum = 0;
+        for (let j = 0; j < dot; j++) {
+          for (let i = 0; i < dot; i++) {
+            const p = (Math.min(top + j, height - 1) * width + Math.min(x + i, width - 1)) * 4;
+            sum += 0.3 * pixels[p] + 0.59 * pixels[p + 1] + 0.11 * pixels[p + 2];
+          }
+        }
+        const raw = sum / (dot * dot);
+        const light = Math.pow(clamp((raw + (raw - ground(x)) * 0.78) / 255, 0.002, 1), 0.84);
+        const air = 0.13 + 0.2 * (haze[Math.max(0, foot - y)] || 0);
+        const tone = light + (0.6 - light) * air * (1 - 0.72 * smoothstep(0.45, 0.95, light));
+        const at = tone * (FAR.length - 1);
+        inks[cx] = FAR[Math.min(FAR.length - 1, Math.floor(at) + (at % 1 > bayerThreshold(cx, cy) ? 1 : 0))];
+      }
+      return read;
+    }
+  };
 }
 
 // Those dots take their second ink now and then. The first is already baked, so only the

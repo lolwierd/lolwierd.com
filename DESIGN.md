@@ -308,7 +308,8 @@ those skip the land plate entirely.
 
 This replaces what is said above about the output being one ink. Night is still the
 three-tone plate it was. By day the range is printed in the photograph's own colours,
-reduced to twenty-four inks and error-diffused at one device pixel.
+reduced to nineteen inks and error-diffused at one device pixel. The far peaks are the
+exception.
 
 One ink could not say how far away anything was. Slate made the foreground a flat
 cold slab under a peach sky, and warm charcoal, tried next, gave it shape and made it
@@ -322,6 +323,11 @@ in the shade. It was the other way round first, pale peaks behind an orange slop
 which is what haze does in life and put the eye on the gravel. Dark ground in front
 still reads as near, so the depth survives the swap. Haze gathers at the foot of
 whatever is behind a ridge, which is what makes the ridge stand in front.
+
+The far peaks have five inks of their own, cream to dusk blue, laid down in the ordered
+dots the sky is made of. In the fine print of the near ground they came out as flat
+patches with hard edges, which looked cut out and stuck on. Coarser dots further away is
+the wrong way round for a lens and right for a print: they belong to the air.
 `terrain-colour.js` holds all of it.
 
 The skyline trace sat a few pixels up in the photograph's own blue sky, which one ink

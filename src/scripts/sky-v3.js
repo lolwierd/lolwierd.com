@@ -159,6 +159,7 @@ import { drawShimmer, printRange } from "./terrain-colour.js";
       near: renderTrace(skylineData.near, crop, bandTop, drawH),
       spur: renderTrace(skylineData.spur, crop, bandTop, drawH),
       image: image,
+      dot: Math.max(1, Math.round(dpr)),
       budget: TERRAIN_BUDGET
     });
     bakeTerrain(image);
