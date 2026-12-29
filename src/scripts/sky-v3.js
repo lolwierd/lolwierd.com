@@ -112,6 +112,10 @@ import {
   var dpr = 1;
   var width = 0;
   var height = 0;
+  // The first viewport, in the same pixels. On the front page the plate runs a
+  // little past it, for the seam where the range breaks up into paper, and the
+  // picture is composed to this rather than to the canvas.
+  var frame = 0;
   var resizeTimer = 0;
   var lastDraw = 0;
   var reducedMotion = motionMedia.matches;
@@ -453,7 +457,7 @@ import {
   }
 
   function projectAltitude(altitude) {
-    return height * (0.80 - (clamp(altitude, -6, 90) / 90) * 0.70);
+    return frame * (0.80 - (clamp(altitude, -6, 90) / 90) * 0.70);
   }
 
   function updateCelestial(date) {
@@ -951,6 +955,9 @@ import {
     dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
     width = Math.round(cssW * dpr);
     height = Math.round(cssH * dpr);
+    var frameBox = hero && hero.querySelector(".hero-frame");
+    var cssFrame = frameBox ? Math.min(cssH, Math.round(frameBox.getBoundingClientRect().height)) : cssH;
+    frame = Math.round(cssFrame * dpr);
 
     canvas.width = width;
     canvas.height = height;
@@ -962,11 +969,13 @@ import {
     bufferCtx.imageSmoothingEnabled = true;
     bufferCtx.imageSmoothingQuality = "high";
 
-    var portrait = cssW < cssH;
-    var visibleBandH = Math.round(height * (portrait ? 0.86 : 0.82));
-    var overscan = Math.round(height * (portrait ? 0.14 : 0.10));
+    // The overscan is photograph that used to be drawn below the canvas and thrown
+    // away. The seam is cut from it, so showing it moves nothing above.
+    var portrait = cssW < cssFrame;
+    var visibleBandH = Math.round(frame * (portrait ? 0.86 : 0.82));
+    var overscan = Math.max(Math.round(frame * (portrait ? 0.14 : 0.10)), height - frame);
     var drawH = visibleBandH + overscan;
-    var bandTop = height - visibleBandH;
+    var bandTop = frame - visibleBandH;
     var crop = sourceCrop(width, drawH, portrait);
 
     if (MIRRORED) {

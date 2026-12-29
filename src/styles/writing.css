@@ -1,126 +1,59 @@
 /* The reading page. One measure, one serif, thin rules, and mono reserved for
    the things that are literally machine text: dates, code, labels. */
 
-/* Centred in the frame, at a measure the serif is comfortable at: about 70
-   characters for a post, a little wider for the list because of the year rail
-   down its left edge. */
 /* --- the index ----------------------------------------------------------- */
 
-/* A contents page, not a catalogue. The front page's ruled two-column rows are
-   right for ten work notes and five projects, which are lists of small things;
-   a handful of long pieces set that way reads as a table. So the entries run as
-   a single stream down one measure, separated by space rather than by rules,
-   with the year hung out in the margin the way a note is written beside a page
-   rather than boxed above it.
-   The stream keeps to the left, which leaves the right of the frame as sky --
-   the same composition the hero uses. */
-
-.writing-head {
-  max-width: 37rem;
-}
+/* A contents page, not a catalogue: the front page's two columns, with the year in
+   the margin the way a note is written beside a page rather than boxed above it,
+   and the pieces running as one stream down the body. */
 
 .writing-intro {
   max-width: 31rem;
-  margin: 1rem 0 0;
+  margin: 0;
   color: var(--ink-dim);
-  font: 400 clamp(0.98rem, 1.35vw, 1.12rem) / 1.6 var(--serif);
-  letter-spacing: -0.015em;
+  font: 400 clamp(1.1rem, 1.5vw, 1.25rem) / 1.5 var(--serif);
+  letter-spacing: -0.012em;
   text-wrap: pretty;
 }
 
-.writing-index {
-  max-width: 52rem;
-  display: block;
-}
-
-/* The feed, once, at the end of the stream. A counted line of posts, words,
-   tags and a latest date was four facts nobody asked for standing where the
-   writing should be. */
-.entries-feed {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin: clamp(3rem, 7vh, 4.5rem) 0 0;
-  font: 11px/1 var(--mono);
-  letter-spacing: 0.04em;
-}
-
-.entries-feed::before {
-  content: "";
-  width: 1.15rem;
-  height: 1px;
-  background: var(--accent);
-  opacity: 0.55;
-}
-
-.entries-feed a { color: var(--ink-dim); text-decoration: none; }
-.entries-feed a:hover { color: var(--accent); }
-
-.entries {
-  margin-top: clamp(3rem, 8vh, 5rem);
-}
+.entries { margin-top: clamp(2.75rem, 7vh, 4.5rem); }
 
 .entry-year {
-  position: relative;
+  display: grid;
+  grid-template-columns: var(--margin-col);
+  gap: 0 var(--margin-gap);
+  align-items: first baseline;
+  padding-top: 1.75rem;
+  background: var(--rule-dots) 0 0 / 100% 1px no-repeat;
 }
 
-.entry-year + .entry-year {
-  margin-top: clamp(3.25rem, 6vw, 5rem);
-}
+.entry-year + .entry-year { margin-top: clamp(3.25rem, 6vw, 5rem); }
 
+/* Set like a section title, because it is one. It holds still down its own year. */
 .year-mark {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin: 0 0 1.75rem;
-  color: var(--ink-faint);
-  font: 400 11px/1 var(--mono);
-  letter-spacing: 0.07em;
-}
-
-.year-mark::before {
-  content: "";
-  width: 1.25rem;
-  height: 1px;
-  background: var(--accent);
-  opacity: 0.5;
-}
-
-.entry {
-  position: relative;
-  padding: 1.1rem 0 1.35rem;
+  position: sticky;
+  top: 1.75rem;
+  grid-row: 1 / span 99;
   margin: 0;
-  border-top: 1px solid var(--rule);
+  color: var(--ink-strong);
+  font: 400 var(--pixel) / 1 var(--mono);
 }
 
-.entry:first-of-type {
-  border-top: 0;
-  padding-top: 0;
-}
-
-.entry + .entry {
-  margin-top: 0;
-}
-
-
-
-@media (hover: hover) and (pointer: fine) {
-  .entry:hover .entry-title a { color: var(--accent); }
-}
+.entry { grid-column: 2; }
+.entry + .entry { margin-top: clamp(2.25rem, 3.6vw, 3rem); }
 
 .entry-slug {
   margin: 0;
   color: var(--ink-faint);
-  font: 11px/1.5 var(--mono);
-  letter-spacing: 0.02em;
+  font: var(--label) / 1.5 var(--mono);
 }
 
 .entry-slug .draft { color: var(--accent); }
 
 .entry-title {
   max-width: 24ch;
-  margin: 0.5rem 0 0;
-  font: 400 clamp(1.5rem, 2.6vw, 2rem) / 1.1 var(--serif);
+  margin: 0.55rem 0 0;
+  font: 400 clamp(1.6rem, 2.8vw, 2.25rem) / 1.12 var(--serif);
   letter-spacing: -0.03em;
   text-wrap: balance;
 }
@@ -128,14 +61,13 @@
 .entry-title a {
   color: var(--ink-strong);
   text-decoration-color: transparent;
-  text-decoration-thickness: 0.04em;
   text-underline-offset: 0.18em;
 }
 
 .entry-title a:hover,
 .entry-title a:focus-visible {
   color: var(--accent);
-  text-decoration-color: var(--accent);
+  text-decoration-color: currentColor;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -145,11 +77,11 @@
 }
 
 .entry-summary {
-  max-width: 33rem;
-  margin: 0.7rem 0 0;
+  max-width: 34rem;
+  margin: 0.6rem 0 0;
   color: var(--ink-dim);
-  font-size: 0.97rem;
-  line-height: 1.7;
+  font-size: 1rem;
+  line-height: 1.65;
   text-wrap: pretty;
 }
 
@@ -157,45 +89,88 @@
   max-width: 32rem;
   margin: clamp(3rem, 8vh, 5rem) 0 0;
   color: var(--ink-dim);
-  font-size: 0.97rem;
   line-height: 1.7;
 }
 
-/* The front page sets its measurements as a two-column grid on a phone, which
-   suits a long list of numbers. Five short facts read better as one wrapped run
-   than as a table with an orphan in the last cell. */
-@media (max-width: 760px) {
-  .entries {
-    margin-top: clamp(2.25rem, 5vh, 3rem);
-  }
-
-  .year-mark {
-    margin-bottom: 1.25rem;
-  }
+/* The feed, once, at the end of the stream and on its edge. */
+.entries-feed {
+  display: grid;
+  grid-template-columns: var(--margin-col);
+  gap: 0 var(--margin-gap);
+  margin: clamp(2.75rem, 6vh, 4rem) 0 0;
+  font: var(--label) / 1 var(--mono);
 }
 
-/* Wide enough for a margin: the year steps out beside the stream instead of
-   sitting on top of it, and the titles keep one unbroken left edge. */
-@media (min-width: 900px) {
-  .entry-year {
-    padding-left: 8rem;
-  }
+.entries-feed a {
+  grid-column: 2;
+  justify-self: start;
+  padding-block: 0.6rem;
+  color: var(--ink-dim);
+}
+
+.entries-feed a:hover { color: var(--accent); }
+
+@media (max-width: 760px) {
+  .entries { margin-top: 2.25rem; }
+
+  .entry-year,
+  .entries-feed { display: block; }
+
+  .entry-year { padding-top: 1.35rem; }
 
   .year-mark {
-    position: absolute;
-    top: 0.3rem;
-    left: 0;
-    margin: 0;
+    position: static;
+    margin-bottom: 1.75rem;
   }
 }
 
 /* --- a single post ------------------------------------------------------- */
 
-/* Centred in the frame at a measure the serif is comfortable at: about 70
-   characters. */
+/* On the same two columns as the index it was opened from, so the title does not
+   jump sideways between the list and the piece. The facts about it stand in the
+   margin and the prose runs down the body, at a measure the serif is comfortable
+   at: about 70 characters. Narrower than that and it is one centred column. */
 .writing-column {
   width: min(100%, var(--measure));
   margin: 0 auto;
+}
+
+@media (min-width: 1100px) {
+  .writing-column {
+    display: grid;
+    grid-template-columns: var(--margin-col);
+    gap: 0 var(--margin-gap);
+    align-items: first baseline;
+    width: auto;
+  }
+
+  .writing-column > * {
+    grid-column: 2;
+    max-width: var(--measure);
+    min-width: 0;
+  }
+
+  .writing-column > .post-header {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: first baseline;
+    max-width: none;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .writing-column > .post-header > * { grid-column: 2; }
+
+  .writing-column > .post-header > .post-meta {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    flex-direction: column;
+    gap: 0.15rem;
+    margin: 0;
+  }
+
+  .writing-column > .post-body { width: 100%; }
 }
 
 /* A running head, in the sense a book means it: where you are, printed small in
@@ -209,7 +184,7 @@
   left: 0;
   z-index: 5;
   margin: 0;
-  padding: 0.62rem clamp(1.25rem, 5.2vw, 5.5rem) 0.58rem;
+  padding: 0.62rem var(--gutter) 0.58rem;
   background: var(--page);
   color: var(--ink-faint);
   font: 400 0.86rem/1.45 var(--serif);
@@ -329,7 +304,7 @@
   max-width: 22ch;
   margin: 0;
   color: var(--ink-strong);
-  font: 400 clamp(2.1rem, 3.6vw, 3rem) / 1.02 var(--serif);
+  font: 400 clamp(2.2rem, 4vw, 3.4rem) / 1.04 var(--serif);
   letter-spacing: -0.04em;
   text-wrap: balance;
 }
@@ -338,10 +313,10 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.3rem 1rem;
-  margin: 0.75rem 0 0;
+  margin: 1.4rem 0 0;
   color: var(--ink-faint);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--label);
   line-height: 1.55;
 }
 
@@ -364,17 +339,18 @@
 .entry-slug .owner-edit:hover { color: var(--accent); }
 
 .post-header .post-summary {
-  max-width: 33rem;
-  margin: 0.9rem 0 0;
+  max-width: 27em;
+  margin: 1rem 0 0;
   color: var(--ink-dim);
-  font-size: clamp(0.94rem, 1.12vw, 1.02rem);
-  line-height: 1.7;
+  font: 400 clamp(1.15rem, 1.6vw, 1.35rem) / 1.45 var(--serif);
+  letter-spacing: -0.012em;
   text-wrap: pretty;
 }
 
 .post-body {
   margin: clamp(2rem, 3.5vw, 2.75rem) 0 0;
   color: var(--ink);
+  font-family: var(--serif);
   font-size: var(--prose-size);
   line-height: var(--prose-leading);
 }
@@ -522,15 +498,17 @@
   margin-top: 0.6rem;
   color: var(--ink-faint);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--label);
   line-height: 1.55;
 }
 
+/* The size of the code blocks, not a share of the prose: a share lands between
+   pixels, and came out larger than the listing it was quoting from. */
 .post-body :not(pre) > code {
-  padding: 0.1em 0.3em;
+  padding: 0.15em 0.35em;
   border: 1px solid var(--rule);
   background: var(--page-deep);
-  font-size: var(--prose-code);
+  font-size: var(--prose-pre);
 }
 
 /* The block and its controls travel together; the wrapper is what the body's
@@ -548,7 +526,7 @@
   padding: 1rem 1.15rem;
   border: 1px solid var(--rule);
   background: var(--page-deep) !important;
-  font-size: 0.82rem;
+  font-size: var(--prose-pre);
   line-height: 1.65;
   overflow-x: auto;
 }
@@ -591,7 +569,7 @@
   border: 0;
   background: none;
   color: var(--ink-faint);
-  font: 11px/1 var(--mono);
+  font: var(--label)/1 var(--mono);
   letter-spacing: 0.02em;
   cursor: pointer;
   opacity: 0;
@@ -610,9 +588,11 @@
 .code-copy:hover { color: var(--ink-strong); }
 .code-copy[data-said] { color: var(--accent); }
 
-/* No hover to reveal it on a touch screen, so it simply stays. */
+/* No hover to reveal it on a touch screen, so it simply stays, and the code starts
+   far enough down not to run underneath it. */
 @media (hover: none) {
   .code-copy { opacity: 1; }
+  .code-block pre { padding-top: 2.1rem; }
 }
 
 /* A picture opens to whatever room the window has. Same paper behind it, one
@@ -674,6 +654,26 @@
   }
 }
 
+/* Vitesse is drawn for white and for black, and this is paper and dusk: by day its
+   comments were 1.8:1 and three quarters of a listing sat under 4.5. Every hue
+   stays the hue it was and is only stopped from getting too light, or at night
+   too dark, to read. admin.css carries the same colours, already worked out. */
+@supports (color: oklch(from red l c h)) {
+  .post-body .astro-code span {
+    color: oklch(from var(--shiki-light) min(l, 0.48) c h / 1);
+  }
+
+  :root[data-sky="night"] .post-body .astro-code span {
+    color: oklch(from var(--shiki-dark) max(l, 0.6) c h / 1);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-sky]) .post-body .astro-code span {
+      color: oklch(from var(--shiki-dark) max(l, 0.6) c h / 1);
+    }
+  }
+}
+
 .post-body table {
   width: 100%;
   border-collapse: collapse;
@@ -691,7 +691,7 @@
 .post-body th {
   color: var(--ink-faint);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--label);
   font-weight: 400;
   letter-spacing: 0.02em;
 }
@@ -706,10 +706,11 @@
   border-top: 1px solid var(--rule);
   color: var(--ink-faint);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--label);
   line-height: 1.6;
 }
 
+.post-footer p { margin: 0; }
 .post-footer a { color: var(--ink-dim); }
 .post-footer a:hover { color: var(--accent); }
 
@@ -720,15 +721,5 @@
 }
 
 @media (max-width: 760px) {
-  .writing-year {
-    display: block;
-  }
-
-  .writing-year > h2 {
-    position: static;
-    padding-top: 0;
-    margin-bottom: 0.5rem;
-  }
-
-  .post-body { font-size: 0.98rem; }
+  .post-body { font-size: 1.06rem; }
 }

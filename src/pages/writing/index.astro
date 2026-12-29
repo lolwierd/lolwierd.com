@@ -16,8 +16,10 @@ for (const post of posts) {
 ---
 
 <PageLayout title="Writing · Ayaan Retiwala" description="Posts by Ayaan Retiwala.">
-  <h1 class="page-title writing-head">writing</h1>
-  <p class="writing-intro">software, side projects and occasional life updates.</p>
+  <div class="page-opening">
+    <h1 class="page-title">writing</h1>
+    <p class="writing-intro">software, side projects and occasional life updates.</p>
+  </div>
 
   <section class="writing-index">
 
@@ -49,7 +51,7 @@ for (const post of posts) {
       </div>
     )}
 
-    <p class="entries-feed"><a href="/rss.xml">rss</a></p>
+    <p class="entries-feed"><a class="print-link" href="/rss.xml">rss</a></p>
   </section>
 
   <script>

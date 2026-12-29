@@ -142,8 +142,10 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
     var horizonReach = state.height * 0.42;
     ctx.fillStyle = colors.horizon;
 
-    for (var y = step; y < state.ridgeLow; y += step) {
-      for (var x = step; x < state.width; x += step) {
+    // From zero. Starting a cell in left the first column undithered, which was a
+    // pale two-pixel line down the left edge of every daytime sky.
+    for (var y = 0; y < state.ridgeLow; y += step) {
+      for (var x = 0; x < state.width; x += step) {
         var ridge = state.skyline[x];
         if (y >= ridge) continue;
         var distance = ridge - y;

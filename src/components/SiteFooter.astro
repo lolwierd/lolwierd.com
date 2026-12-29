@@ -6,23 +6,25 @@
 // reads to decide whether to write to you.
 const { id, includeJumps = false } = Astro.props;
 ---
-<footer class="site-footer interior-footer" id={id}>
-  <div>
-    {includeJumps && <a class="contact-address" href="mailto:me@lolwierd.com">me@lolwierd.com</a>}
+<footer class="site-footer" id={id}>
+  <div class="footer-who">
     <p class="footer-name">ayaan retiwala</p>
+    <p>member of technical staff, warpbuild</p>
     <p>vadodara, india · remote</p>
-    <p class="footer-note">b.e. computer engineering, svit · 2018–2022</p>
-    <p class="footer-status">member of technical staff, warpbuild</p>
+    <p>b.e. computer engineering, svit <span class="footer-years">2018–2022</span></p>
   </div>
 
-  <nav class="footer-links" aria-label="Contact">
-    <a href="/#work">work</a>
-    <a href="/#projects">projects</a>
-    <a href="/writing/">writing</a>
-    <a href="/ayaan-retiwala-resume.pdf">resume</a>
-    <a href="mailto:me@lolwierd.com">email</a>
-    <a href="https://github.com/lolwierd" rel="noreferrer">github</a>
-    <a href="https://linkedin.com/in/lolwierd" rel="noreferrer">linkedin</a>
-    <a href="/colophon/">colophon</a>
-  </nav>
+  <div class="footer-body">
+    {includeJumps && <a class="contact-address print-link" href="mailto:me@lolwierd.com">me@lolwierd.com</a>}
+    <nav class="footer-links" aria-label="Contact">
+      <a href="/#work">work</a>
+      <a href="/#projects">projects</a>
+      <a href="/writing/">writing</a>
+      <a href="/ayaan-retiwala-resume.pdf">resume</a>
+      <a href="mailto:me@lolwierd.com">email</a>
+      <a href="https://github.com/lolwierd" rel="noreferrer">github</a>
+      <a href="https://linkedin.com/in/lolwierd" rel="noreferrer">linkedin</a>
+      <a href="/colophon/">colophon</a>
+    </nav>
+  </div>
 </footer>

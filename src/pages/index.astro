@@ -2,6 +2,7 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
+import "../styles/home.css";
 ---
 
 <BaseLayout ambient>
@@ -31,56 +32,58 @@ import SiteFooter from "../components/SiteFooter.astro";
   <main class="reading-ground">
     <div class="reading-inner">
       <section class="content-section" id="work" aria-labelledby="work-title">
-        <h2 class="section-label" id="work-title">
-          <span aria-hidden="true">01</span>
-          <span>work</span>
-        </h2>
+        <h2 class="section-title" id="work-title">work</h2>
 
-        <div class="section-body">
-          <article class="experience-entry">
-            <div class="entry-sticky">
-              <header class="entry-heading">
-                <div>
-                  <h3><a href="https://www.warpbuild.com" target="_blank" rel="noreferrer">WarpBuild</a></h3>
-                  <p class="entry-role">member of technical staff</p>
-                </div>
-                <p class="entry-date">sep 2026 to now</p>
-              </header>
-            </div>
+        <article class="spread">
+          <header class="spread-margin">
+            <h3><a class="print-link" href="https://www.warpbuild.com" target="_blank" rel="noreferrer">WarpBuild</a></h3>
+            <p>member of technical staff</p>
+            <p>sep 2026 to now</p>
+          </header>
 
-            <div class="prose">
-              <p>
-                working on the infrastructure behind WarpBuild's CI runners.
-              </p>
-            </div>
-          </article>
+          <div class="spread-body">
+            <p class="lede">working on the infrastructure behind WarpBuild’s CI runners.</p>
+          </div>
+        </article>
 
-          <article class="experience-entry">
-            <div class="entry-sticky">
-              <header class="entry-heading">
-                <div>
-                  <h3><a href="https://excloud.dev" target="_blank" rel="noreferrer">Excloud</a></h3>
-                  <p class="entry-role">platform engineer</p>
-                </div>
-                <p class="entry-date">jun 2023 to aug 2026<br />remote</p>
-              </header>
-            </div>
+        <article class="spread">
+          <header class="spread-margin">
+            <h3><a class="print-link" href="https://excloud.dev" target="_blank" rel="noreferrer">Excloud</a></h3>
+            <p>platform engineer</p>
+            <p>jun 2023 to aug 2026</p>
+            <p>remote</p>
+          </header>
 
-            <p class="measurements">
-              <span class="measurements-label">when i left, aug 2026</span>
-              <span><strong>4,000+</strong> accounts</span>
-              <span><strong>380</strong> active VMs</span>
-              <span><strong>140</strong> managed Postgres clusters</span>
-              <span><strong>20+</strong> internal services</span>
+          <div class="spread-body">
+            <p class="lede">
+              i joined for a frontend role and ended up working on Firecracker a couple of days
+              later. i stayed for three years, working on compute, storage, managed Kubernetes,
+              and the APIs and tools customers used.
             </p>
 
-            <div class="prose">
-              <p>
-                i joined for a frontend role and ended up working on Firecracker a couple of days
-                later. i stayed for three years, working on compute, storage, managed Kubernetes,
-                and the APIs and tools customers used.
-              </p>
-            </div>
+            <!-- Printed as what they are: every figure is its own count of dots, at the
+                 cell the sky is dithered in. cols x rows has to equal the number. -->
+            <figure class="tally">
+              <figcaption>when i left, aug 2026. one dot each.</figcaption>
+              <ul>
+                <li>
+                  <span class="dots" style="--cols: 100; --rows: 40" aria-hidden="true"></span>
+                  <strong>4,000+</strong> <span>accounts</span>
+                </li>
+                <li class="tally-live">
+                  <span class="dots" style="--cols: 20; --rows: 19" aria-hidden="true"></span>
+                  <strong>380</strong> <span>active VMs</span>
+                </li>
+                <li>
+                  <span class="dots" style="--cols: 14; --rows: 10" aria-hidden="true"></span>
+                  <strong>140</strong> <span>managed Postgres clusters</span>
+                </li>
+                <li>
+                  <span class="dots" style="--cols: 5; --rows: 4" aria-hidden="true"></span>
+                  <strong>20+</strong> <span>internal services</span>
+                </li>
+              </ul>
+            </figure>
 
             <dl class="work-notes">
               <div>
@@ -169,81 +172,91 @@ import SiteFooter from "../components/SiteFooter.astro";
               </dl>
             </details>
 
-            <p class="stack">
-              <span>Go</span><span>C</span><span>TypeScript</span><span>Swift</span><span>Python</span>
-              <span>Kubernetes</span><span>QEMU/KVM</span><span>Firecracker</span><span>SPDK</span>
-              <span>NVMe-oF</span><span>VFIO-user</span><span>CSI</span><span>Karpenter</span>
-              <span>Linux</span><span>PostgreSQL</span><span>Valkey</span><span>ClickHouse</span>
-              <span>Kafka</span><span>OpenTelemetry</span><span>OpenAPI 3.1</span><span>Terraform</span>
-              <span>Next.js</span><span>React</span><span>Electron</span><span>DNS</span>
-              <span>HTTP/2</span><span>TLS</span>
-            </p>
-          </article>
-        </div>
+            <dl class="work-notes">
+              <div>
+                <dt>stack</dt>
+                <dd class="stack">
+                  <span>Go</span><span>C</span><span>TypeScript</span><span>Swift</span><span>Python</span>
+                  <span>Kubernetes</span><span>QEMU/KVM</span><span>Firecracker</span><span>SPDK</span>
+                  <span>NVMe-oF</span><span>VFIO-user</span><span>CSI</span><span>Karpenter</span>
+                  <span>Linux</span><span>PostgreSQL</span><span>Valkey</span><span>ClickHouse</span>
+                  <span>Kafka</span><span>OpenTelemetry</span><span>OpenAPI 3.1</span><span>Terraform</span>
+                  <span>Next.js</span><span>React</span><span>Electron</span><span>DNS</span>
+                  <span>HTTP/2</span><span>TLS</span>
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </article>
       </section>
 
       <section class="content-section" id="projects" aria-labelledby="projects-title">
-        <h2 class="section-label" id="projects-title">
-          <span aria-hidden="true">02</span>
-          <span>projects</span>
-        </h2>
+        <h2 class="section-title" id="projects-title">projects</h2>
 
-        <div class="section-body">
-          <div class="project-list">
-            <article class="project-row">
-              <header>
-                <h3><a href="https://github.com/excloud-dev/dbconsole" rel="noreferrer">DBConsole</a></h3>
-                <p class="tags"><span>electron</span><span>postgres</span></p>
-              </header>
-              <p>
-                a Postgres client for the web and macOS. it streams query results, draws schema graphs,
-                and checks for destructive queries. it also keeps query history and supports encrypted
-                query sync.
-              </p>
-            </article>
+        <article class="spread">
+          <header class="spread-margin">
+            <h3><a class="print-link" href="https://github.com/excloud-dev/dbconsole" rel="noreferrer">DBConsole</a></h3>
+            <p class="tags"><span>electron</span><span>postgres</span></p>
+          </header>
 
-            <article class="project-row">
-              <header>
-                <h3><a href="https://github.com/lolwierd/cb-manager" rel="noreferrer">CBManager</a></h3>
-                <p class="tags"><span>swift</span><span>appkit</span><span>sqlite</span><span>vision</span></p>
-              </header>
-              <p>
-                a native macOS clipboard manager. search your history, paste an item back into the app
-                you're using, or extract text from a copied image. history is stored locally in SQLite.
-              </p>
-              <figure class="project-preview">
-                <a href="/assets/cbmanager.webp" aria-label="View CBManager screenshot at full size"><img src="/assets/cbmanager.webp" width="1400" height="909" loading="lazy" alt="CBManager: clipboard history on the left and a preview of the selected item on the right." /></a>
-                <figcaption>CBManager · clipboard history and item preview</figcaption>
-              </figure>
-            </article>
-
-            <article class="project-row">
-              <header>
-                <h3><a href="https://github.com/lolwierd/rig" rel="noreferrer">Rig</a></h3>
-                <p class="tags"><span>react</span><span>fastify</span><span>websockets</span></p>
-              </header>
-              <p>
-                a web UI for running coding agents on my machines from my phone. it shows tool calls
-                as they happen and lets me stop or resume a session.
-              </p>
-            </article>
-
-            <article class="project-row">
-              <header>
-                <h3><a href="https://github.com/lolwierd/tachyon" rel="noreferrer">Tachyon</a></h3>
-                <p class="tags"><span>pwa</span><span>offline-first</span></p>
-              </header>
-              <p>
-                a manga reader with offline downloads, auto-scroll, source adapters and AniList sync.
-                the tests cover async state changes and race conditions.
-              </p>
-            </article>
+          <div class="spread-body">
+            <p class="summary">
+              a Postgres client for the web and macOS. it streams query results, draws schema graphs,
+              and checks for destructive queries. it also keeps query history and supports encrypted
+              query sync.
+            </p>
           </div>
+        </article>
 
-          <p class="project-note">
-            more projects, experiments, and unfinished stuff are on <a href="https://github.com/lolwierd" rel="noreferrer">GitHub</a>.
-          </p>
-        </div>
+        <article class="spread">
+          <header class="spread-margin">
+            <h3><a class="print-link" href="https://github.com/lolwierd/cb-manager" rel="noreferrer">CBManager</a></h3>
+            <p class="tags"><span>swift</span><span>appkit</span><span>sqlite</span><span>vision</span></p>
+          </header>
+
+          <div class="spread-body">
+            <p class="summary">
+              a native macOS clipboard manager. search your history, paste an item back into the app
+              you're using, or extract text from a copied image. history is stored locally in SQLite.
+            </p>
+            <figure class="plate">
+              <a href="/assets/cbmanager.webp" aria-label="View CBManager screenshot at full size"><img src="/assets/cbmanager.webp" width="1400" height="909" loading="lazy" alt="CBManager: clipboard history on the left and a preview of the selected item on the right." /></a>
+              <figcaption>CBManager · clipboard history and item preview</figcaption>
+            </figure>
+          </div>
+        </article>
+
+        <article class="spread">
+          <header class="spread-margin">
+            <h3><a class="print-link" href="https://github.com/lolwierd/rig" rel="noreferrer">Rig</a></h3>
+            <p class="tags"><span>react</span><span>fastify</span><span>websockets</span></p>
+          </header>
+
+          <div class="spread-body">
+            <p class="summary">
+              a web UI for running coding agents on my machines from my phone. it shows tool calls
+              as they happen and lets me stop or resume a session.
+            </p>
+          </div>
+        </article>
+
+        <article class="spread">
+          <header class="spread-margin">
+            <h3><a class="print-link" href="https://github.com/lolwierd/tachyon" rel="noreferrer">Tachyon</a></h3>
+            <p class="tags"><span>pwa</span><span>offline-first</span></p>
+          </header>
+
+          <div class="spread-body">
+            <p class="summary">
+              a manga reader with offline downloads, auto-scroll, source adapters and AniList sync.
+              the tests cover async state changes and race conditions.
+            </p>
+          </div>
+        </article>
+
+        <p class="project-note">
+          <span>more projects, experiments, and unfinished stuff are on <a class="print-link" href="https://github.com/lolwierd" rel="noreferrer">GitHub</a>.</span>
+        </p>
       </section>
 
       <SiteFooter includeJumps id="contact" />

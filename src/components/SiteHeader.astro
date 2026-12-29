@@ -3,7 +3,8 @@ const writingActive = Astro.url.pathname.startsWith("/writing");
 // One header, everywhere.
 //
 // The front page, the writing index, a post, the colophon and the 404 all render
-// the same markup so navigation never shifts between pages. Links are absolute
+// the same markup on the same line, so navigation never shifts between pages (on a
+// phone the reading pages make room for their band of ink above it). Links are absolute
 // (/#work) so an anchor from /writing/ lands on the homepage rather than 404ing,
 // and the dock script is fed the same data-nav-dock hook on every page.
 ---

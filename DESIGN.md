@@ -304,3 +304,68 @@ worked out once per two-pixel cell, because it is smooth at that scale, and only
 the threshold runs per dot, into a pixel buffer that is wiped and uploaded only
 where the deck was or now is. Most builds have no deck on the range at all, and
 those skip the land plate entirely.
+
+## Below the fold is the same press
+
+The hero was printed and everything under it was a tidy document: a hard cut,
+then hairlines at every level, `01 WORK` in small capitals, four big numbers in a
+row. Nothing down there could have told you which site it belonged to. These rules
+replace what is said above about the scenery ending cleanly, and about quiet
+labels.
+
+**The seam.** The range runs 64px past the first viewport and breaks up into
+paper. It is the page colour rising over the plate, not rock drawn onto the page,
+so it is right at every hour without being told the hour. It is error-diffused in
+dots the size of the terrain's own, one device pixel, because paper cells any
+larger than the rock's are the LED strip again; that is why there are two tiles. The 64px come out of the photograph's overscan, which sky-v3 was already
+drawing below the canvas and throwing away, so nothing above the fold moved:
+`frame` is the first viewport and the composition is measured from that, `height`
+is the canvas. Keep the seam under a tenth of the shortest hero or the crop starts
+to change.
+
+**Reading pages open on the last of that ink.** They still have no scene, for the
+reasons already given. They get the foot of the seam across the top and then
+paper. Only the foot: the first half of the tile is solid ink and on its own is a
+slate bar. It fits above the masthead, which stays on the same line on every
+page. It is one tile and no script.
+
+**One dot each.** The Excloud figures are printed as their own count of dots, at
+the cell the clouds are made of. 4,000 is a hundred by forty. If a number changes,
+`--cols` times `--rows` has to equal it, or it is decoration pretending to be a
+chart. The running VMs are the one set in the accent.
+
+**Two columns.** The margin says what a thing is and the body says what there is
+to say about it: `--margin-col`, shared by work, projects, the footer, the
+colophon, the writing index and a post, so a title does not jump sideways between
+the list and the piece. The two columns meet on their first baseline. Dotted rules
+separate entries, solid ones separate sections, and nothing inside an entry gets a
+rule.
+
+**The screenshot stands on the evening sky.** A dark window floating on paper with
+a drop shadow is the one thing on the page that was not printed.
+
+**One kind of link.** A row of dots that prints solid when you reach it. The hero's
+link is solid already, because dots over a dithered sky are just more sky.
+
+**Code is legible first.** Vitesse is drawn for white and for black. On this paper
+its comments were 1.8:1. The hues are kept and their lightness is capped by day
+and floored at night, in writing.css and again in admin.css.
+
+## The faces, as other people see them
+
+Iowan Old Style exists on Apple devices and nowhere else. Everyone else was
+getting Palatino, Georgia or DejaVu, set to letterspacing chosen for Iowan.
+Petrona is second in the stack now: the nearest open face in width and colour,
+scaled by `size-adjust` to Iowan's x-height. A Mac never downloads it. If you
+design on a Mac, check the site somewhere else before believing the type.
+
+Posts are set in the serif. This file, the comments and the editor all said they
+were already, and the stylesheet never did it.
+
+Departure Mono is drawn on an 11-unit grid, so whole pixels are necessary and not
+sufficient. 11px and 22px are exact; 12 and 13 smear at one device pixel per CSS
+pixel. Labels are 11, section titles and years are 22, where the face's own pixel
+is the clouds' two-pixel cell. The masthead stays at 13 where the display is dense
+enough to carry it and drops to 11 where it is not. Code is the known exception:
+11 is too small to read a listing at, so it is 13 everywhere, inline and in
+blocks.

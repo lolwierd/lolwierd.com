@@ -18,18 +18,19 @@ body.admin [hidden] { display: none !important; }
 /* Shiki's vitesse-light and vitesse-dark, the two themes astro.config.mjs gives
    the post pages, read straight out of a built post's html. The editor cannot
    run Shiki -- it is highlighting live source, not a build artefact -- but it
-   can use the same numbers, so code is the same colour in both places. */
+   can use the same numbers, held to the lightness writing.css holds them to, so
+   code is the same colour in both places. */
 body.admin {
-  --code-keyword: #1e754f;
-  --code-type: #2e8f82;
-  --code-builtin: #ab5959;
-  --code-string: #b56959;
-  --code-number: #2f798a;
-  --code-comment: #a0ada0;
-  --code-function: #59873a;
-  --code-property: #998418;
-  --code-variable: #b07d48;
-  --code-punct: #999999;
+  --code-keyword: #146f49;
+  --code-type: #006e62;
+  --code-builtin: #904143;
+  --code-string: #8e4637;
+  --code-number: #1a6879;
+  --code-comment: #566156;
+  --code-function: #3f6c1d;
+  --code-property: #715c00;
+  --code-variable: #815119;
+  --code-punct: #5d5d5d;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -43,7 +44,7 @@ body.admin {
     --code-function: #80a665;
     --code-property: #b8a965;
     --code-variable: #bd976a;
-    --code-punct: #666666;
+    --code-punct: #808080;
   }
 }
 
@@ -57,7 +58,7 @@ body.admin {
   --code-function: #80a665;
   --code-property: #b8a965;
   --code-variable: #bd976a;
-  --code-punct: #666666;
+  --code-punct: #808080;
 }
 
 body.admin {
@@ -205,7 +206,8 @@ button[aria-pressed="true"] { color: var(--accent); }
   color: var(--ink-strong);
   font-family: var(--serif);
   font-size: clamp(1.7rem, 3vw, 2.2rem);
-  line-height: 1.05;
+  /* An input clips to its line box, so the line has to hold the descenders. */
+  line-height: 1.3;
   letter-spacing: -0.04em;
 }
 
