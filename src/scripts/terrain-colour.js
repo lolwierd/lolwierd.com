@@ -6,7 +6,8 @@ import { clamp, flickerOffset, smoothstep } from "./sky-shared.js";
 
 const INKS = [
   // snow into shade
-  "#f3f0e8", "#dbe3e6", "#bccdd8", "#96afc3", "#6e8ca8", "#4c6885", "#33475f", "#212c3a",
+  "#f7e6cf", "#ecd0b0", "#f3f0e8", "#dbe3e6", "#bccdd8", "#96afc3", "#6e8ca8", "#4c6885", "#33475f", "#212c3a",
+  "#84a9ca", "#5b84ab", "#3e6087",
   // rock, earth and dry grass
   "#231e1c", "#40312a", "#66483a", "#8f5a32", "#b97f42", "#d9b47c",
   // scree, and the air
@@ -77,10 +78,12 @@ function fade(reach) {
   return Float32Array.from({ length: Math.ceil(reach * 6) }, (_, d) => Math.exp(-d / reach));
 }
 
-// form: how far to push light and dark apart locally. warm, cool: saturation of each.
-const NEAR = { ...exposure(0.72, 1), form: 0.36, warm: 1.9, cool: 0.35 };
-const ACROSS = { ...exposure(0.62, 0.9), form: 0.8, warm: 1.8, cool: 0.4 };
-const BEHIND = { ...exposure(0.76, 0.45), form: 0.4, warm: 1, cool: 0.62 };
+// The colour is in the distance: the near ground is close to plain ink and the peaks get
+// the sun. form: how far to push light and dark apart locally. warm, cool: saturation of
+// each. glow, cold: what sunlit and shaded ground is tinted by.
+const NEAR = { ...exposure(0.82, 0.35), form: 0.36, warm: 0.6, cool: 0.2, glow: [20, 7, -16], cold: [-3, 0, 9] };
+const ACROSS = { ...exposure(0.7, 0.45), form: 0.8, warm: 0.7, cool: 0.35, glow: [20, 7, -16], cold: [-3, 0, 9] };
+const BEHIND = { ...exposure(0.79, 1), form: 0.5, warm: 1.5, cool: 0.9, glow: [6, -9, -32], cold: [-4, 0, 10] };
 
 // Fills `image` and returns the dots that were a close call between two inks.
 export function printRange({ pixels, width, height, skyline, near, spur, image, budget }) {
@@ -117,7 +120,7 @@ export function printRange({ pixels, width, height, skyline, near, spur, image, 
         air = 0.05 + (down < 1 ? 0.2 * (1 - down) * (1 - down) : 0) + 0.2 * (behindNear[near[x] - y] || 0);
       } else {
         land = BEHIND;
-        air = 0.26 + 0.3 * (behindBoth[(spur[x] < near[x] ? spur[x] : near[x]) - y] || 0);
+        air = 0.2 + 0.22 * (behindBoth[(spur[x] < near[x] ? spur[x] : near[x]) - y] || 0);
       }
 
       let at = ((raw + (raw - ground(x)) * land.form) * STEPS / 255) | 0;
@@ -127,10 +130,11 @@ export function printRange({ pixels, width, height, skyline, near, spur, image, 
       const lit = land.lit[at];
       const shade = land.shade[at];
       const haze = air * land.clear[at];
+      const { glow, cold } = land;
 
-      let red = light + (r - raw) * chroma + 20 * lit - 3 * shade;
-      let green = light + (g - raw) * chroma + 7 * lit;
-      let blue = light + (b - raw) * chroma - 16 * lit + 9 * shade;
+      let red = light + (r - raw) * chroma + glow[0] * lit + cold[0] * shade;
+      let green = light + (g - raw) * chroma + glow[1] * lit + cold[1] * shade;
+      let blue = light + (b - raw) * chroma + glow[2] * lit + cold[2] * shade;
       const e = (x + 2) * 3;
       red += (AIR[0] - red) * haze + here[e];
       green += (AIR[1] - green) * haze + here[e + 1];

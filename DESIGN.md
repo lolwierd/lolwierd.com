@@ -308,7 +308,7 @@ those skip the land plate entirely.
 
 This replaces what is said above about the output being one ink. Night is still the
 three-tone plate it was. By day the range is printed in the photograph's own colours,
-reduced to nineteen inks and error-diffused at one device pixel.
+reduced to twenty-four inks and error-diffused at one device pixel.
 
 One ink could not say how far away anything was. Slate made the foreground a flat
 cold slab under a peach sky, and warm charcoal, tried next, gave it shape and made it
@@ -316,11 +316,13 @@ look like a photocopy. Distance is what colour is for.
 
 Two ridges are traced from the photograph into `annapurna-skyline.json`, beside the
 skyline, and they cut the land into three: the slope you are standing on, the
-mountain across the valley, and what is behind it. Near is dark, warm and
-contrasty; far is pale and cool. Haze gathers at the foot of whatever is behind a
-ridge, which is what makes the ridge stand in front. The colour is pushed where the
-photograph has some, in the dry grass, rather than everywhere, which only makes it
-blue. `terrain-colour.js` holds all of it.
+mountain across the valley, and what is behind it. The colour is in the distance: the
+near ground is close to plain ink, and the peaks have warm light on the snow and blue
+in the shade. It was the other way round first, pale peaks behind an orange slope,
+which is what haze does in life and put the eye on the gravel. Dark ground in front
+still reads as near, so the depth survives the swap. Haze gathers at the foot of
+whatever is behind a ridge, which is what makes the ridge stand in front.
+`terrain-colour.js` holds all of it.
 
 The skyline trace sat a few pixels up in the photograph's own blue sky, which one ink
 hid and colour drew as an outline. It has been re-cut down to the rock.
