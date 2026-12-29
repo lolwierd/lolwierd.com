@@ -314,14 +314,13 @@ One ink could not say how far away anything was. Slate made the foreground a fla
 cold slab under a peach sky, and warm charcoal, tried next, gave it shape and made it
 look like a photocopy. Distance is what colour is for.
 
-Two ridges are traced from the photograph into `annapurna-ridges.json`, the way the
-skyline is, and they cut the land into three: the slope you are standing on, the
+Two ridges are traced from the photograph into `annapurna-skyline.json`, beside the
+skyline, and they cut the land into three: the slope you are standing on, the
 mountain across the valley, and what is behind it. Near is dark, warm and
 contrasty; far is pale and cool. Haze gathers at the foot of whatever is behind a
 ridge, which is what makes the ridge stand in front. The colour is pushed where the
 photograph has some, in the dry grass, rather than everywhere, which only makes it
-blue. `terrain-colour.js` holds all of it. Without the ridge file the land is one
-layer: flatter, still right.
+blue. `terrain-colour.js` holds all of it.
 
 The skyline trace sat a few pixels up in the photograph's own blue sky, which one ink
 hid and colour drew as an outline. It has been re-cut down to the rock.
@@ -359,8 +358,8 @@ always coming away, and it is the only thing outside the hero that moves.
   Keep the seam under a tenth of the shortest hero.
 - Its dots are one device pixel, like the terrain's. Any larger and paper on dark
   rock is the LED strip again.
-- `ink-fields.js` is the arithmetic, `ink-gl.js` is the same arithmetic as a shader,
-  and `node tools/print-tiles.mjs` prints the still version. Change them together.
+- `ink-edge.js` moves it and `node tools/print-tiles.mjs` prints the still version. They
+  hold the same equation, so change them together.
 - It keeps moving through a scroll. It has no gusts: one was tried, and it was a
   wave across the page just as somebody first scrolled down.
 - Reduced motion, or no graphics card, leaves the still version.

@@ -9,12 +9,8 @@
   background: var(--page);
 }
 
-/* The same sheet, further down. The front page's range runs out of ink into paper;
-   these pages open on the last of that ink, so they belong to the scene without
-   standing a second mountain in front of the writing. Two layers and one tile:
-   the ink of the terrain, and paper rising through it. Only the foot of the tile,
-   where the ink is already breaking up, because the solid part on its own is a
-   slate bar, and because it has to fit above a masthead that does not move. */
+/* The foot of the front page's seam. Only the foot: the top half of the tile is solid
+   ink. ink-edge.js replaces it with a moving one. */
 .page {
   --band: 32px;
 }
@@ -41,7 +37,7 @@
   --edge-top: 32;
   top: 0;
   z-index: -1;
-  /* Enough for the loose ink to fall, and short of the name under it. */
+  /* Room for specks to fall, short of the name under it. */
   height: calc(var(--band) + 18px);
   color: var(--foot);
 }
@@ -52,7 +48,7 @@
 .page-frame {
   width: min(100%, var(--frame));
   margin: 0 auto;
-  /* The hero's own padding, so the masthead is on the same line on every page. */
+  /* The hero's padding, so the masthead does not move between pages. */
   padding: clamp(1.35rem, 3.4vw, 3rem) var(--gutter) 0;
 }
 
@@ -69,8 +65,6 @@
   text-wrap: balance;
 }
 
-/* The page's name in the margin and its first words in the body, on one line: the
-   arrangement every entry below it and on the front page already has. */
 @media (min-width: 761px) {
   .page-opening {
     display: grid;
@@ -80,8 +74,7 @@
   }
 }
 
-/* A phone has no room above the masthead for the band, so there it moves down by
-   the width of the band and nowhere else. */
+/* A phone has no room above the masthead for the band. */
 @media (max-width: 760px) {
   .page { --band: 24px; }
   .page > .ink-edge { --edge-top: 40; }

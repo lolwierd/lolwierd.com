@@ -3,10 +3,6 @@
 
 /* --- the index ----------------------------------------------------------- */
 
-/* A contents page, not a catalogue: the front page's two columns, with the year in
-   the margin the way a note is written beside a page rather than boxed above it,
-   and the pieces running as one stream down the body. */
-
 .writing-intro {
   max-width: 31rem;
   margin: 0;
@@ -29,7 +25,6 @@
 
 .entry-year + .entry-year { margin-top: clamp(3.25rem, 6vw, 5rem); }
 
-/* Set like a section title, because it is one. It holds still down its own year. */
 .year-mark {
   position: sticky;
   top: 1.75rem;
@@ -93,7 +88,6 @@
   line-height: 1.7;
 }
 
-/* The feed, once, at the end of the stream and on its edge. */
 .entries-feed {
   display: grid;
   grid-template-columns: var(--margin-col);
@@ -127,10 +121,7 @@
 
 /* --- a single post ------------------------------------------------------- */
 
-/* On the same two columns as the index it was opened from, so the title does not
-   jump sideways between the list and the piece. The facts about it stand in the
-   margin and the prose runs down the body, at a measure the serif is comfortable
-   at: about 70 characters. Narrower than that and it is one centred column. */
+/* Below 1100px a post is one centred column. Above, its facts stand in the margin. */
 .writing-column {
   width: min(100%, var(--measure));
   margin: 0 auto;
@@ -183,7 +174,7 @@
 .post-header h1 { view-transition-class: post-title; }
 
 .post-header h1 {
-  /* As wide as its words, like the link it arrives from, or it lands stretched. */
+  /* As wide as its words, or the title arrives from the list stretched. */
   width: fit-content;
   max-width: 22ch;
   margin: 0;
@@ -373,8 +364,6 @@
   line-height: 1.55;
 }
 
-/* The size of the code blocks, not a share of the prose: a share lands between
-   pixels, and came out larger than the listing it was quoting from. */
 .post-body :not(pre) > code {
   padding: 0.15em 0.35em;
   border: 1px solid var(--rule);
@@ -459,8 +448,7 @@
 .code-copy:hover { color: var(--ink-strong); }
 .code-copy[data-said] { color: var(--accent); }
 
-/* No hover to reveal it on a touch screen, so it simply stays, and the code starts
-   far enough down not to run underneath it. */
+/* No hover on touch, so it stays, and the code starts below it. */
 @media (hover: none) {
   .code-copy { opacity: 1; }
   .code-block pre { padding-top: 2.1rem; }
@@ -525,10 +513,8 @@
   }
 }
 
-/* Vitesse is drawn for white and for black, and this is paper and dusk: by day its
-   comments were 1.8:1 and three quarters of a listing sat under 4.5. Every hue
-   stays the hue it was and is only stopped from getting too light, or at night
-   too dark, to read. admin.css carries the same colours, already worked out. */
+/* Vitesse with its lightness limited, to stay above 4.5:1 on this paper. admin.css has
+   the same colours worked out. */
 @supports (color: oklch(from red l c h)) {
   .post-body .astro-code span {
     color: oklch(from var(--shiki-light) min(l, 0.48) c h / 1);

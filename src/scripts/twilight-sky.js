@@ -142,8 +142,6 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
     var horizonReach = state.height * 0.42;
     ctx.fillStyle = colors.horizon;
 
-    // From zero. Starting a cell in left the first column undithered, which was a
-    // pale two-pixel line down the left edge of every daytime sky.
     for (var y = 0; y < state.ridgeLow; y += step) {
       for (var x = 0; x < state.width; x += step) {
         var ridge = state.skyline[x];
@@ -425,8 +423,6 @@ import { drawSnow, drawConstellations, figureHits, drawRidge, drawBodyHalo, draw
   }
 
   function moonInk(night) {
-    // Pale at every hour. By day it was an olive-grey, which against a lit sky is a
-    // dark thing in the air rather than a moon.
     return night ? "#e4dac8" : "#f7f1e4";
   }
 

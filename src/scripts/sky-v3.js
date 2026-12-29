@@ -24,7 +24,7 @@ import {
   effects,
   motionMedia
 } from "./sky-shared.js";
-import { printRange } from "./terrain-colour.js";
+import { drawShimmer, printRange } from "./terrain-colour.js";
 
 (function () {
   "use strict";
@@ -45,7 +45,7 @@ import { printRange } from "./terrain-colour.js";
   // at 3000px only reached 1.34MB and softened the dither. The photograph is the
   // site, so it ships whole and is preloaded instead.
   var SOURCE = "/assets/annapurna-circuit.jpg";
-  var SKYLINE_SOURCE = "/assets/annapurna-skyline.json?v=20261229";
+  var SKYLINE_SOURCE = "/assets/annapurna-skyline.json?v=20261229b";
   var MAX_DPR = 2;
   var FIXED_TIME = 21437;
   var VADODARA = { latitude: 22.3072, longitude: 73.1812 };
@@ -57,9 +57,6 @@ import { printRange } from "./terrain-colour.js";
   var THEMES = SKY_THEMES;
 
   var skylineData = null;
-  // The two ridges in front of it, traced the same way. See terrain-colour.js.
-  var RIDGES_SOURCE = "/assets/annapurna-ridges.json?v=1";
-  var ridgesData = null;
   var state = null;
   var terrainImage = null;
 
@@ -117,9 +114,8 @@ import { printRange } from "./terrain-colour.js";
   var dpr = 1;
   var width = 0;
   var height = 0;
-  // The first viewport, in the same pixels. On the front page the plate runs a
-  // little past it, for the seam where the range breaks up into paper, and the
-  // picture is composed to this rather than to the canvas.
+  // Height of the first viewport. The canvas is taller by the seam on the front page,
+  // and the picture is composed to this.
   var frame = 0;
   var resizeTimer = 0;
   var lastDraw = 0;
@@ -176,14 +172,6 @@ import { printRange } from "./terrain-colour.js";
   }
 
 
-  function sampleSourceSkyline(sourceX) {
-    if (!skylineData || !skylineData.y || !skylineData.y.length) return 0;
-    var position = clamp(sourceX / skylineData.step, 0, skylineData.y.length - 1);
-    var left = Math.floor(position);
-    var right = Math.min(skylineData.y.length - 1, left + 1);
-    return lerp(skylineData.y[left], skylineData.y[right], position - left);
-  }
-
   function sourceCrop(targetW, targetH, portrait) {
     return terrainCrop(plate.naturalWidth, plate.naturalHeight, targetW, targetH, portrait);
   }
@@ -210,20 +198,19 @@ import { printRange } from "./terrain-colour.js";
     return crop.sx + across * crop.sw - 0.5;
   }
 
-  function buildRenderedSkyline(crop, bandTop, drawH) {
-    var skyline = new Int32Array(width);
-
+  // A line traced in the photograph, in the canvas's pixels. Where there is no trace it
+  // is the bottom of the canvas.
+  function renderTrace(points, step, crop, bandTop, drawH) {
+    var line = new Int32Array(width).fill(height);
     for (var x = 0; x < width; x++) {
-      var sourceX = sourceXAt(x, crop);
-      var sourceY = sampleSourceSkyline(sourceX);
-      skyline[x] = clamp(
-        Math.round(bandTop + ((sourceY - crop.sy) / crop.sh) * drawH),
-        0,
-        height
-      );
+      var position = clamp(sourceXAt(x, crop) / step, 0, points.length - 1);
+      var left = Math.floor(position);
+      var right = Math.min(points.length - 1, left + 1);
+      if (points[left] == null || points[right] == null) continue;
+      var sourceY = lerp(points[left], points[right], position - left);
+      line[x] = clamp(Math.round(bandTop + ((sourceY - crop.sy) / crop.sh) * drawH), 0, height);
     }
-
-    return skyline;
+    return line;
   }
 
   // The plate is a baked bitmap, so the theme's ink is baked in with it and no
@@ -241,21 +228,6 @@ import { printRange } from "./terrain-colour.js";
     return !!state && state.dark !== isNight();
   }
 
-  // A traced ridge in the frame's own pixels. Below the frame where there is none.
-  function renderedRidge(name, crop, bandTop, drawH) {
-    var line = new Int32Array(width).fill(height);
-    if (!ridgesData) return line;
-    var trace = ridgesData[name];
-    for (var x = 0; x < width; x++) {
-      var at = clamp(sourceXAt(x, crop), 0, ridgesData.width - 1) / ridgesData.step;
-      var i = Math.min(Math.floor(at), trace.length - 2);
-      if (trace[i] == null || trace[i + 1] == null) continue;
-      var y = lerp(trace[i], trace[i + 1], at - i);
-      line[x] = Math.round(bandTop + ((y - crop.sy) / crop.sh) * drawH);
-    }
-    return line;
-  }
-
   function bakeTerrain() {
     if (!terrainCanvas) terrainCanvas = document.createElement("canvas");
     terrainCanvas.width = width;
@@ -263,43 +235,22 @@ import { printRange } from "./terrain-colour.js";
     terrainCanvas.getContext("2d").putImageData(terrainImage, 0, 0);
   }
 
-  function makeDay(pixels, skyline, crop, bandTop, drawH) {
-    terrainFlicker = null;
+  function makeDayTerrain(pixels, skyline, crop, bandTop, drawH) {
     terrainImage = ctx.createImageData(width, height);
     dayShimmer = printRange({
       pixels: pixels,
       width: width,
       height: height,
       skyline: skyline,
-      near: renderedRidge("near", crop, bandTop, drawH),
-      spur: renderedRidge("spur", crop, bandTop, drawH),
+      near: renderTrace(skylineData.near, skylineData.step, crop, bandTop, drawH),
+      spur: renderTrace(skylineData.spur, skylineData.step, crop, bandTop, drawH),
       image: terrainImage,
       budget: TERRAIN_BUDGET
     });
     bakeTerrain();
   }
 
-  // The same breathing the night plate has. A dot that was a close call between two
-  // inks takes the other one now and then. The first choice is already baked, so only
-  // the ones currently showing their second are drawn.
-  function shimmerDay(now) {
-    if (!dayShimmer || reducedMotion) return;
-    var paths = [];
-    var cells = dayShimmer.cells;
-    for (var i = 0; i < cells.length; i++) {
-      if (flickerOffset(cells[i] * 0.0137, now, 1) < 0.24) continue;
-      var ink = dayShimmer.inks[i];
-      var y = (cells[i] / width) | 0;
-      (paths[ink] || (paths[ink] = new Path2D())).rect(cells[i] - y * width, y, 1, 1);
-    }
-    paths.forEach(function (path, ink) {
-      ctx.fillStyle = dayShimmer.palette[ink];
-      ctx.fill(path);
-    });
-  }
-
-  function makeTerrain(luminance, skyline) {
-    dayShimmer = null;
+  function makeNightTerrain(luminance, skyline) {
     var total = width * height;
     var paper = new Float32Array(total);
     var activeTheme = theme();
@@ -875,9 +826,7 @@ import { printRange } from "./terrain-colour.js";
     ctx.fillStyle = wash;
     ctx.fillRect(0, top, width, span);
 
-    // Overlay cannot touch white, so the snow stayed at noon while the rock beside it
-    // went pink. Multiply is the half that reaches it: peach where the sun still is,
-    // and the blue of the open sky below the shadow line.
+    // Overlay cannot tint white, so the snow needs a multiply.
     var tint = ctx.createLinearGradient(0, top, 0, height);
     tint.addColorStop(0, "rgba(255, 186, 150, " + (0.50 * glow).toFixed(3) + ")");
     tint.addColorStop(at * 0.8, "rgba(255, 196, 164, " + (0.42 * glow).toFixed(3) + ")");
@@ -887,8 +836,7 @@ import { printRange } from "./terrain-colour.js";
     ctx.fillStyle = tint;
     ctx.fillRect(0, top, width, span);
 
-    // And once the sun is under, the land goes blue and dark ahead of the sky, so it
-    // is most of the way to the night plate by the time that takes over.
+    // Toward the night plate, which takes over at -6.
     var dusk = 1 - smoothstep(-6, -0.5, altitude);
     if (dusk > 0.01) {
       ctx.fillStyle = "rgba(78, 94, 138, " + (0.66 * dusk).toFixed(3) + ")";
@@ -989,7 +937,7 @@ import { printRange } from "./terrain-colour.js";
     ctx.globalAlpha = terrainLight;
     if (terrainCanvas) ctx.drawImage(terrainCanvas, 0, 0);
     if (state.dark) flickerTerrain(now);
-    else shimmerDay(now);
+    else if (!reducedMotion) drawShimmer(ctx, dayShimmer, width, now);
     ctx.globalAlpha = 1;
     drawAlpenglow();
     ctx.globalAlpha = terrainLight;
@@ -1001,7 +949,8 @@ import { printRange } from "./terrain-colour.js";
     drawSatellite(now);
     drawComet(now);
     ctx.globalAlpha = 1;
-    budget.terrainCells = terrainFlicker ? terrainFlicker.index.length : dayShimmer ? dayShimmer.cells.length : 0;
+    var shimmering = state.dark ? terrainFlicker && terrainFlicker.index : dayShimmer.cells;
+    budget.terrainCells = shimmering ? shimmering.length : 0;
   }
 
   function layoutPlate() {
@@ -1047,8 +996,6 @@ import { printRange } from "./terrain-colour.js";
     bufferCtx.imageSmoothingEnabled = true;
     bufferCtx.imageSmoothingQuality = "high";
 
-    // The overscan is photograph that used to be drawn below the canvas and thrown
-    // away. The seam is cut from it, so showing it moves nothing above.
     var portrait = cssW < cssFrame;
     var visibleBandH = Math.round(frame * (portrait ? 0.86 : 0.82));
     var overscan = Math.max(Math.round(frame * (portrait ? 0.14 : 0.10)), height - frame);
@@ -1071,7 +1018,7 @@ import { printRange } from "./terrain-colour.js";
       luminance[i] = Math.round(pixels[p] * 0.2126 + pixels[p + 1] * 0.7152 + pixels[p + 2] * 0.0722);
     }
 
-    var skyline = buildRenderedSkyline(crop, bandTop, drawH);
+    var skyline = renderTrace(skylineData.y, skylineData.step, crop, bandTop, drawH);
     var ridgeTop = height;
     var ridgeLow = 0;
     for (i = 0; i < skyline.length; i++) {
@@ -1099,13 +1046,11 @@ import { printRange } from "./terrain-colour.js";
     terrainShape = new Path2D();
     terrainShape.moveTo(0, height);
     for (var x = 0; x < width; x++) terrainShape.lineTo(x, skyline[x]);
-    // Straight down the right edge, or the last column is cut on the diagonal and
-    // misses the light everything else gets.
     terrainShape.lineTo(width, skyline[width - 1]);
     terrainShape.lineTo(width, height);
     terrainShape.closePath();
-    if (state.dark) makeTerrain(luminance, skyline);
-    else makeDay(pixels, skyline, crop, bandTop, drawH);
+    if (state.dark) makeNightTerrain(luminance, skyline);
+    else makeDayTerrain(pixels, skyline, crop, bandTop, drawH);
     makeEdgeDots();
     makeStars();
     updateSky();
@@ -1163,8 +1108,8 @@ import { printRange } from "./terrain-colour.js";
     resizeTimer = window.setTimeout(rebuild, 180);
   }
 
-  // A ResizeObserver reports once as soon as it is attached, so every visit used to
-  // build the whole mountain twice, the second time at the size it already was.
+  // A ResizeObserver fires once on being attached, and a phase change can follow a
+  // layout that already took it into account.
   function rebuild() {
     var hero = document.querySelector(".hero");
     var bounds = hero && hero.getBoundingClientRect();
@@ -1344,15 +1289,10 @@ import { printRange } from "./terrain-colour.js";
     fetch(SKYLINE_SOURCE, { cache: "reload" }).then(function (response) {
       if (!response.ok) throw new Error("failed to load skyline");
       return response.json();
-    }),
-    // Without these the land is one layer, which is flatter and still right.
-    fetch(RIDGES_SOURCE).then(function (response) {
-      return response.ok ? response.json() : null;
-    }).catch(function () { return null; })
+    })
   ])
     .then(function (values) {
       skylineData = values[1];
-      ridgesData = values[2];
       build();
     })
     .catch(function () {

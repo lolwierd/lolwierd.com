@@ -103,12 +103,9 @@ const ogImage = new URL("/og.jpg", SITE).href;
       }
     </script>
     <script is:inline>
-      // The masthead and the titles are carried between pages by name, and the
-      // browser will carry them from wherever they are: from four thousand pixels up,
-      // if that is how far down the post you were. Anything off screen gives its name
-      // up for the crossing and simply fades. Inline, because the new page is asked
-      // before any module has run. The names go back afterwards, or a page restored
-      // from the back-forward cache would come back without them.
+      // View transitions fly a named element in from wherever it was, which can be
+      // thousands of pixels off screen. Unname those for the crossing so they fade.
+      // Inline because pagereveal fires before any module runs.
       (function () {
         var lent = [];
         function dropUnseen(event) {

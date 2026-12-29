@@ -8,9 +8,49 @@
 //
 // Everything here is the single definition the layers share.
 
-import { clamp, smoothstep, lerp, hash, hash2, hashUnit, bayerThreshold } from "./dither-math.js";
+export function clamp(value, min, max) {
+  return value < min ? min : value > max ? max : value;
+}
 
-export { clamp, smoothstep, lerp, hash, hash2, hashUnit, bayerThreshold };
+export function smoothstep(a, b, value) {
+  var t = clamp((value - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+export function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
+// Integer hash: stable across platforms, for grid coordinates and seeds.
+export function hash(value) {
+  value = Math.imul(value ^ (value >>> 16), 2246822507);
+  value = Math.imul(value ^ (value >>> 13), 3266489909);
+  return ((value ^ (value >>> 16)) >>> 0) / 4294967296;
+}
+
+export function hash2(x, y, seed) {
+  return hash(Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(seed | 0, 2246822519));
+}
+
+// Float hash, for callers that seed from fractional values -- the integer hash
+// truncates those and neighbouring inputs collide.
+export function hashUnit(n) {
+  var v = Math.sin(n * 127.1) * 43758.5453;
+  return v - Math.floor(v);
+}
+
+var BAYER_8 = [
+  0,48,12,60,3,51,15,63,32,16,44,28,35,19,47,31,
+  8,56,4,52,11,59,7,55,40,24,36,20,43,27,39,23,
+  2,50,14,62,1,49,13,61,34,18,46,30,33,17,45,29,
+  10,58,6,54,9,57,5,53,42,26,38,22,41,25,37,21
+];
+
+export function bayerThreshold(x, y) {
+  var px = ((Math.floor(x) % 8) + 8) % 8;
+  var py = ((Math.floor(y) % 8) + 8) % 8;
+  return BAYER_8[py * 8 + px] / 64;
+}
 
 // sky-v3 owns the scene geometry and publishes it for the layers above.
 export function baseState() {
@@ -192,14 +232,14 @@ function pump(now) {
   for (var i = 0; i < callbacks.length; i++) {
     // Painters stand down while the page is moving; anything that follows the
     // scroll has to keep up with it, or it is the jank.
-    if (!isAwake(callbacks[i])) continue;
+    if (!callbacks[i].area.near) continue;
     if (scrolling && !callbacks[i].whileScrolling) continue;
-    callbacks[i](sceneTime);
+    callbacks[i].draw(sceneTime);
   }
 }
 
 function resume() {
-  if (raf || !callbacks.some(isAwake) || motionMedia.matches || document.hidden) return;
+  if (raf || !anyNear() || motionMedia.matches || document.hidden) return;
   raf = window.requestAnimationFrame(pump);
 }
 
@@ -212,50 +252,40 @@ function halt() {
   raf = 0;
 }
 
-// The sky is only painted while there is any of it to see. It used to go on at full
-// rate behind the whole page, five layers of it, so everything below the hero was
-// scrolling against a sky nobody was looking at. The canvases keep their last frame,
-// and scene time stops with the loop, so it is simply there again on the way back.
-var skyInView = true;
-var skyFrame = document.querySelector(".hero");
-
-if (skyFrame && "IntersectionObserver" in window) {
-  new IntersectionObserver(function (entries) {
-    skyInView = entries[entries.length - 1].isIntersecting;
-    if (callbacks.some(isAwake)) resume();
-    else halt();
-  }, { rootMargin: "120px" }).observe(skyFrame);
+function anyNear() {
+  return callbacks.some(function (callback) { return callback.area.near; });
 }
 
-function isAwake(callback) {
-  return callback.anywhere ? !callback.asleep : skyInView;
+// Whether an element is on screen or within `margin` of it. The loop runs only while
+// something it draws is.
+function watch(element, margin, near) {
+  var area = { near: near };
+  if (element) {
+    new IntersectionObserver(function (entries) {
+      area.near = entries[entries.length - 1].isIntersecting;
+      if (anyNear()) resume();
+      else halt();
+    }, { rootMargin: margin }).observe(element);
+  }
+  return area;
 }
 
-// The hero's layers register and forget.
-export function onFrame(callback, whileScrolling) {
-  callback.whileScrolling = !!whileScrolling;
-  callbacks.push(callback);
+var hero = watch(document.querySelector(".hero"), "120px", true);
+
+// For the layers of the hero.
+export function onFrame(draw, whileScrolling) {
+  callbacks.push({ draw: draw, whileScrolling: !!whileScrolling, area: hero });
   resume();
 }
 
-// Something further down the page, or on a page of prose, is not the sky's business
-// and minds its own visibility. It starts asleep and takes a handle to wake itself
-// with. When nothing is awake the loop stops altogether, so a post left open costs
-// nothing. These run through a scroll, because they are what is being scrolled past.
-export function onFrameAnywhere(callback) {
-  callback.anywhere = true;
-  callback.asleep = true;
-  callback.whileScrolling = true;
+// For anything else. Keeps going through a scroll, and starts well before `element` is
+// reached. Returns a function that stops it.
+export function onFrameNear(element, draw) {
+  var callback = { draw: draw, whileScrolling: true, area: watch(element, "400px", false) };
   callbacks.push(callback);
-  return {
-    sleep: function () {
-      callback.asleep = true;
-      if (!callbacks.some(isAwake)) halt();
-    },
-    wake: function () {
-      callback.asleep = false;
-      resume();
-    }
+  return function () {
+    callbacks.splice(callbacks.indexOf(callback), 1);
+    if (!anyNear()) halt();
   };
 }
 
@@ -306,7 +336,6 @@ export var SKY_THEMES = {
   },
   light: {
     ink: "#293039",
-    // The land by day is not one ink any more. See terrain-colour.js.
     dustAlpha: 0.18,
     star: "#293039",
     starAlpha: 0,
@@ -321,8 +350,8 @@ export var SKY_THEMES = {
 // identically and the whole range came out a flat cutout.
 export var TERRAIN_TIERS = 3;
 
-// Photographed luminance (0..255) to paper value, where 1 is bare paper and 0 is full
-// ink. This is the night plate. By day the range is printed in colour.
+// Photographed luminance (0..255) to paper value for the night plate, where 1 is bare
+// paper and 0 is full ink. The day plate is terrain-colour.js.
 export function terrainPaper(luminance) {
   return 1 - clamp(0.035 + 0.965 * Math.pow(smoothstep(0.055, 0.95, luminance / 255), 1.27), 0, 1);
 }

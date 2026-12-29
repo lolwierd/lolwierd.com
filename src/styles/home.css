@@ -1,16 +1,9 @@
-/* The front page below the scene: work, then projects.
-
-   One arrangement for everything. A thing's name, and the few facts that place it,
-   stand in the margin; what there is to say about it runs down the body. The
-   margin holds still while its own entry scrolls, so you always know whose list
-   you are in. Rules only separate entries. Inside one, space does it. */
+/* The front page below the hero: work, then projects. */
 
 .content-section {
   padding-block: clamp(3rem, 5vw, 4.5rem) 0;
 }
 
-/* The pixel face at twice its grid: its pixel is then two CSS pixels, the cell the
-   clouds and the sun are printed in. */
 .section-title {
   margin: 0 0 1.75rem;
   color: var(--ink-strong);
@@ -21,7 +14,6 @@
   display: grid;
   grid-template-columns: var(--margin-col);
   gap: 0 var(--margin-gap);
-  /* The name and the first line said about it sit on one line. */
   align-items: first baseline;
   padding-top: 1.25rem;
   border-top: 1px solid var(--rule);
@@ -92,16 +84,15 @@
 .more-work[open] summary::before { content: "−"; }
 .more-work .did { margin-top: 0.25rem; }
 
-/* Its own window, its own shadow, on the page. At most 700px, which is every pixel
-   it has on a dense display. */
+/* 700px is the full resolution of the file at 2x. */
 .shot {
   display: block;
   max-width: 43.75rem;
   margin-top: 1.75rem;
 }
 
-/* The file has a margin around the window for its shadow. Take it back, so the
-   window's edge and not the file's lines up with the text. */
+/* The file has a transparent margin for its shadow. Line the window up, not the
+   file. */
 .shot img {
   position: relative;
   left: -2.2%;
@@ -119,7 +110,6 @@
 
 .spread-rest > * { grid-column: 2; }
 
-/* The footer follows straight on from the last section. */
 .reading-inner > .site-footer { margin-top: 0; }
 
 @media (max-width: 760px) {

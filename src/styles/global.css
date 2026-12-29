@@ -1,7 +1,5 @@
-/* Departure Mono is a pixel face drawn on an 11-unit grid, so whole pixels are not
-   enough: it is only itself at 11px and multiples of 11. At 12 or 13 each of its
-   pixels is a pixel and a bit, and a one-times display smears the stems into two
-   weights. Labels take --label and headings take --pixel. OFL, 22KB, one weight. */
+/* Departure Mono is drawn on an 11-unit grid, so it is only sharp at 11px and
+   multiples of it. OFL, one weight. */
 @font-face {
   font-family: "Departure Mono";
   src: url("/DepartureMono-Regular.woff2") format("woff2");
@@ -10,11 +8,8 @@
   font-display: swap;
 }
 
-/* Iowan Old Style ships on Apple devices and nowhere else, so everyone else was
-   reading this site in Palatino, Georgia or whatever their system calls serif.
-   Petrona is the closest open face to it in width, colour and flagged ascenders.
-   It sits second in the stack, so a Mac or an iPhone never downloads it, and
-   size-adjust brings its x-height up to Iowan's so both set the same page. OFL. */
+/* The fallback for Iowan Old Style, which only Apple devices have. size-adjust
+   matches Iowan's x-height. OFL. */
 @font-face {
   font-family: "Petrona";
   src: url("/Petrona-latin.woff2") format("woff2");
@@ -43,9 +38,7 @@
   --ink-faint: #625f58;
   --rule: rgba(35, 35, 34, 0.16);
   --accent: #9d4429;
-  --canvas-ink: #293039;
   --foot: #3b393e;
-  /* Specks of it on their own. After dark a speck the colour of the edge is lost. */
   --loose: var(--foot);
   /* The ground the current inks were chosen against. Usually the page, but not
      in the hero through civil twilight, where the inks stay dark over a lit sky. */
@@ -56,21 +49,17 @@
   --frame: 88rem;
   --gutter: clamp(1.25rem, 5.2vw, 5.5rem);
 
-  /* The pixel face's three sizes. The masthead is allowed to be larger than the
-     grid wants where there are enough device pixels to carry it; see below. */
+  /* Departure Mono. --label-lg drops to 11px on 1x displays, below. */
   --label: 11px;
   --label-lg: 13px;
   --pixel: 22px;
 
-  /* Two columns under every page: a margin that says what a thing is, and the
-     body that says it. The front page, the footer and the writing index share
-     them, so the left edge of the text is the same line everywhere. */
+  /* A margin that says what a thing is, and the body that says it. Every page. */
   --margin-col: minmax(11rem, 3fr) minmax(0, 9fr);
   --margin-gap: clamp(1.75rem, 4vw, 3.75rem);
 
-  /* The scenery runs this far past the first viewport and breaks up into paper.
-     sky-v3 pays for it out of the photograph's overscan, which is a tenth of the
-     frame, so it has to stay under a tenth of the shortest hero. */
+  /* How far the range runs past the first viewport. Must stay under a tenth of the
+     shortest hero, which is all the spare photograph sky-v3 has. */
   --seam: 64px;
   --seam-tile: url("/assets/seam.png");
 
@@ -101,7 +90,6 @@
     --ink-faint: #908b81;
     --rule: rgba(224, 216, 201, 0.16);
     --accent: #dc7950;
-    --canvas-ink: #e2d8c7;
     --foot: #25364e;
     --loose: #5a7192;
 }
@@ -119,7 +107,6 @@
     --ink-faint: #908b81;
     --rule: rgba(224, 216, 201, 0.16);
     --accent: #dc7950;
-    --canvas-ink: #e2d8c7;
     --foot: #25364e;
     --loose: #5a7192;
   }
@@ -129,19 +116,16 @@
   :root { --gutter: 1.15rem; }
 }
 
-/* The terrain dithers at the device pixel, so the seam does too. */
 @media (min-resolution: 1.5dppx) {
   :root { --seam-tile: url("/assets/seam-2x.png"); }
 }
 
-/* One device pixel per CSS pixel leaves nothing to hide a fractional size in. */
 @media (max-resolution: 1.4dppx) {
   :root { --label-lg: 11px; }
 }
 
-/* Between pages the masthead stands still, because it is on the same line on all of
-   them, and a title in the list travels to the top of the piece it names. Browsers
-   without this just change pages. */
+/* Between pages the masthead stays put and a title travels from the list to its
+   post. */
 @media (prefers-reduced-motion: no-preference) {
   @view-transition { navigation: auto; }
 
@@ -155,11 +139,10 @@
   ::view-transition-old(root),
   ::view-transition-new(root) { animation-duration: 220ms; }
 
-  /* One title that moves and grows, not two that fade through each other. */
   ::view-transition-old(.post-title) { display: none; }
   ::view-transition-new(.post-title) { animation: none; height: auto; }
 
-  /* A title with nowhere to go fades with the page it is on. */
+  /* No partner on the other page: fade with the rest. */
   ::view-transition-old(.post-title):only-child { display: block; animation-duration: 220ms; }
   ::view-transition-new(.post-title):only-child { animation: title-in 220ms both; }
 }
@@ -628,12 +611,8 @@ a { -webkit-tap-highlight-color: transparent; }
   background: var(--page);
 }
 
-/* The range does not stop at a ruled edge, it runs out of ink. Paper rises into the
-   foot of the plate in one-pixel dots, the grain of the mountain under it: at the
-   sky's two-pixel cell, paper on dark rock is a strip of lit LEDs. It is the page
-   colour laid over the picture rather than rock laid over the page, so it is
-   right at every hour without knowing which one it is, and it sits below the
-   first viewport, where the terrain is still whole. */
+/* Paper rising over the foot of the range. It is the page colour masked by a dither,
+   so it is right at every hour. ink-edge.js replaces it with a moving one. */
 .reading-ground::before {
   content: "";
   position: absolute;
@@ -648,8 +627,6 @@ a { -webkit-tap-highlight-color: transparent; }
   image-rendering: pixelated;
 }
 
-/* living-ink.js redraws what the stylesheet drew, moving, and says so. The canvases
-   reach a little past the edge because that is where the loose ink goes. */
 .ink-edge {
   --edge-top: 0;
   position: absolute;
@@ -658,7 +635,9 @@ a { -webkit-tap-highlight-color: transparent; }
   z-index: 0;
   width: 100%;
   height: calc(var(--seam) + 36px);
+  /* color is the dots, fill the specks. */
   color: var(--page);
+  fill: var(--loose);
   pointer-events: none;
   image-rendering: pixelated;
 }
@@ -671,8 +650,6 @@ a { -webkit-tap-highlight-color: transparent; }
   padding: 0 var(--gutter);
 }
 
-/* The end of every page, on the same two columns as the rest of it: who in the
-   margin, how to reach them in the body. */
 .site-footer {
   display: grid;
   grid-template-columns: var(--margin-col);
@@ -712,7 +689,6 @@ a { -webkit-tap-highlight-color: transparent; }
 
 .footer-links a:hover { color: var(--accent); }
 
-/* A link that is a name rather than part of a sentence stays in ink. */
 .print-link {
   text-decoration-color: color-mix(in srgb, var(--ink-faint) 55%, transparent);
   text-underline-offset: 0.2em;
@@ -842,8 +818,7 @@ a { -webkit-tap-highlight-color: transparent; }
 }
 .watch-sky {
   position: absolute;
-  /* The frame's right edge, less the button's own padding, so its last letter
-     stands under the last letter of the navigation. */
+  /* In line with the end of the navigation. */
   right: calc(max(var(--gutter), (100% - var(--frame)) / 2 + var(--gutter)) - 0.5rem);
   bottom: calc(var(--seam) + max(1rem, env(safe-area-inset-bottom)));
   z-index: 3;
@@ -856,7 +831,6 @@ a { -webkit-tap-highlight-color: transparent; }
   background: none;
   color: #e6e8eb;
   font: var(--label)/1.2 var(--mono);
-  /* The rock behind it is lit now, so the letters bring their own shade. */
   text-shadow: 0 0 2px #1c1815, 0 0 6px #1c1815, 0 0 12px #1c1815;
   cursor: pointer;
 }

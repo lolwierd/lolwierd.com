@@ -1,19 +1,28 @@
-// The ragged edge where the range runs out of ink, as arithmetic. No DOM, because it
-// is run twice: tools/print-tiles.mjs prints it at time zero as the still tiles in
-// public/assets, and living-ink.js runs it forward from zero on the graphics card.
-// The shader in ink-gl.js is these functions in the other language. Change one and
-// change the other, or the page jumps when the canvas takes over.
-//
-// The threshold under each dot never changes and the tone above it does, so the edge
-// moves without the grain swimming. That needs a threshold tile and not the error
-// diffusion the terrain uses, where nudging one end of a row reshuffles the other.
+// The numbers behind the ink edge, shared by the shader in ink-edge.js and the still
+// version printed by tools/print-tiles.mjs.
 
-import { hash2, smoothstep } from "./dither-math.js";
+export const TILE = 960;
+export const HEIGHT = 64;
 
-// Blue noise, 64 by 64, six bits a cell. Void and cluster. It scatters the way
-// diffused dots scatter, with none of the lattice an ordered tile would show.
-const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-const BLUE_NOISE =
+// The front is a sum of sines that repeats every TILE pixels. Half run backwards, so it
+// changes shape in place instead of sliding. [frequency, amplitude, phase, speed]
+export const WAVES = [
+  [2, 0.867, 2.86, 0.24],
+  [3, 0.694, 2.29, -0.4],
+  [5, 0.524, 4.59, 0.56],
+  [7, 0.435, 2.47, -0.73],
+  [11, 0.339, 1.44, 0.89],
+  [17, 0.267, 0.53, -1.05],
+  [23, 0.226, 1.89, 1.21],
+  [37, 0.174, 4.97, -1.38],
+  [53, 0.143, 3.85, 1.54],
+  [71, 0.122, 2.78, -1.7]
+];
+
+// 64 levels of blue noise, NOISE dots square, one base64 digit a dot.
+export const NOISE = 64;
+const DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+export const LEVELS = Uint8Array.from(
   "pwYQCapt3dwUnOA5KxpCirWfMSqJmAvTNxdmIuWQ2JhQCciQgakPry+fDVn/S6JQ" +
   "G5Ls0g7LSF7Jz+WcjRG5yJ+w4ZgxcQ2jpC2RZ09eBxY8vU/zA5wGYBmMviGralzb" +
   "jTek9GXk0oYirevH81gYOlbHmF+N6rFb5Wh6AkHrU6NlHrMnXJTo3dU2Z5QxMCV9" +
@@ -77,81 +86,6 @@ const BLUE_NOISE =
   "rH0b8SLA4woexM4choWBjSvD4xeS9cUB8qX7msK8wl0AbxGqKf7jx/fZwg+ukIw4" +
   "SmuJElrZQIWDRjH+v1I/mzYdLUHryFt0QcLwGTgCYSqf6Pj+WzsDoNC2TOmFV9nb" +
   "7NhV3e9yh/s27qYSEOfuMG7ok9aiOoKZl3Dh1b6yM/FVLsZDnSGcV4tkHrY3xNXE" +
-  "fA+nxOHVClNbGg0slZ7Ub2QAt0D4W7f/HsV+OpEjobu3m0I4uL91hJRa70LeBit1";
-
-export const NOISE = 64;
-const LEVELS = 64;
-const threshold = Uint8Array.from(BLUE_NOISE, (letter) => ALPHABET.indexOf(letter));
-
-export function blueLevel(x, y) {
-  return threshold[(y & (NOISE - 1)) * NOISE + (x & (NOISE - 1))];
-}
-
-// A sum of sines that repeats every TILE pixels. Each wave runs at its own speed
-// and half of them run backwards, so the line keeps changing shape and never slides
-// along as one piece, which would read as a picture being dragged.
-function waves(frequencies, seed, slowest, fastest) {
-  const list = frequencies.map((frequency, i) => ({
-    frequency,
-    amplitude: Math.pow(frequency, -0.55),
-    phase: hash2(frequency, i, seed) * Math.PI * 2,
-    speed: (i % 2 ? -1 : 1) * (slowest + (fastest - slowest) * (i / Math.max(1, frequencies.length - 1)))
-  }));
-  const power = Math.sqrt(list.reduce((sum, w) => sum + (w.amplitude * w.amplitude) / 2, 0));
-  return {
-    list: list.map((w) => ({ ...w, amplitude: w.amplitude / power })),
-    at(turn, seconds) {
-      let value = 0;
-      for (const w of this.list) {
-        value += w.amplitude * Math.sin(w.frequency * turn + w.phase + w.speed * seconds);
-      }
-      return value;
-    }
-  };
-}
-
-// --- the edge -------------------------------------------------------------
-
-export const EDGE_TILE = 960;
-export const EDGE_HEIGHT = 64;
-
-export const front = waves([2, 3, 5, 7, 11, 17, 23, 37, 53, 71], 11, 0.24, 1.7);
-
-export const EDGE_REACH = 0.1;
-
-// How far the front sits from its mean at x, as a fraction of the tile's height.
-export function edgeOffset(x, seconds) {
-  return front.at((x / EDGE_TILE) * Math.PI * 2, seconds) * EDGE_REACH;
-}
-
-// Tone of the paper from the top of the tile to the foot, before the front bends it.
-// It eases out at both ends and is finished with ink well before the last row. Ink
-// that lasts to the foot stops there in a ruled line, and the ruled line is what the
-// eye finds; ink that gives out where the front is still free to bend is ragged.
-function paperTone(t) {
-  return smoothstep(0, 1, Math.pow(t / 0.87, 1.35));
-}
-
-// The same curve backwards: for each threshold, the height at which paper wins.
-// It turns every dot on every frame into one multiply and one comparison.
-const paperAt = Float32Array.from({ length: LEVELS }, (_, level) => {
-  const wanted = (level + 0.5) / LEVELS;
-  let low = 0;
-  let high = 1;
-  for (let i = 0; i < 30; i++) {
-    const middle = (low + high) / 2;
-    if (paperTone(middle) > wanted) high = middle;
-    else low = middle;
-  }
-  return high;
-});
-
-// The front swings freely in the middle of the tile and is pinned at both ends, so
-// it can never tear a hole in the top or run off the foot.
-export function edgeSway(height) {
-  return Math.sin(Math.PI * height);
-}
-
-export function isPaper(height, bend, level) {
-  return height + bend > paperAt[level];
-}
+  "fA+nxOHVClNbGg0slZ7Ub2QAt0D4W7f/HsV+OpEjobu3m0I4uL91hJRa70LeBit1",
+  (digit) => DIGITS.indexOf(digit)
+);

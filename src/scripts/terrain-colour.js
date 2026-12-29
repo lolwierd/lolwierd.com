@@ -1,16 +1,8 @@
-// The range by day, printed in the photograph's own colours.
-//
-// It used to be one ink in three strengths, and one ink cannot say how far away a
-// thing is. The photograph can. The near slope is ochre and brown, the far peaks are
-// white with blue in their shade, and there are miles of air between them.
-//
-// Two ridges are traced from the photograph, like the skyline is, and they cut the
-// land into three: the slope you are standing on, the mountain across the valley,
-// and everything behind it. Each gets its own light. Near is dark, warm and
-// contrasty, far is pale and cool, and haze gathers at the foot of whatever is behind
-// a ridge, which is the thing that makes the ridge stand in front of it.
+// The daytime range, printed in the photograph's colours. Two ridges traced from it
+// divide the land into three depths, each with its own light and haze. DESIGN.md has
+// the reasoning.
 
-import { clamp, smoothstep } from "./dither-math.js";
+import { clamp, flickerOffset, smoothstep } from "./sky-shared.js";
 
 const INKS = [
   // snow into shade
@@ -24,8 +16,8 @@ const INKS = [
 const RGB = INKS.map((ink) => [1, 3, 5].map((at) => parseInt(ink.slice(at, at + 2), 16)));
 const AIR = [203, 211, 217];
 
-// Nearest ink and the runner-up for every colour, at five bits a channel, and how
-// close a call it was. Weighted by how the eye tells colours apart.
+// For every colour at five bits a channel: the nearest ink, the runner-up, and whether
+// it was close.
 let lookup = null;
 
 function inkTables() {
@@ -61,8 +53,8 @@ function inkTables() {
   return lookup;
 }
 
-// Everything about a dot that depends only on how bright it is, worked out once for
-// 512 brightnesses. There are millions of dots and this is most of the arithmetic.
+// Everything that depends only on brightness, worked out once for 512 of them. There are
+// millions of dots.
 const STEPS = 511;
 
 function exposure(lift, sun) {
@@ -73,10 +65,8 @@ function exposure(lift, sun) {
     const light = Math.pow(l, lift);
     curve.light[i] = light * 255;
     curve.gain[i] = light / Math.max(l, 0.03);
-    // Sun on what faces it, sky in what does not.
     curve.lit[i] = smoothstep(0.34, 0.75, light) * sun;
     curve.shade[i] = 1 - smoothstep(0.1, 0.36, light);
-    // Haze lifts the darks and leaves the snow.
     curve.clear[i] = 1 - 0.72 * smoothstep(0.45, 0.95, light);
   }
   return curve;
@@ -87,14 +77,12 @@ function fade(reach) {
   return Float32Array.from({ length: Math.ceil(reach * 6) }, (_, d) => Math.exp(-d / reach));
 }
 
-// form: how far to push light and dark apart within the neighbourhood, which is where
-// the modelling comes from. warm and cool: how much of each colour to keep.
+// form: how far to push light and dark apart locally. warm, cool: saturation of each.
 const NEAR = { ...exposure(0.72, 1), form: 0.36, warm: 1.9, cool: 0.35 };
 const ACROSS = { ...exposure(0.62, 0.9), form: 0.8, warm: 1.8, cool: 0.4 };
 const BEHIND = { ...exposure(0.76, 0.45), form: 0.4, warm: 1, cool: 0.62 };
 
-// Fills `image` with the range and returns the dots that could have gone either way,
-// which are the ones allowed to shimmer.
+// Fills `image` and returns the dots that were a close call between two inks.
 export function printRange({ pixels, width, height, skyline, near, spur, image, budget }) {
   const { first, second, close } = inkTables();
   const out = image.data;
@@ -175,10 +163,9 @@ export function printRange({ pixels, width, height, skyline, near, spur, image, 
     beyond = spent.fill(0);
   }
 
-  // A fixed number of them, so the cost of a frame does not grow with the screen.
   const step = Math.max(1, Math.ceil(loose.length / 2 / budget));
   const count = Math.floor(loose.length / 2 / step);
-  const shimmer = { cells: new Int32Array(count), inks: new Uint8Array(count), palette: INKS };
+  const shimmer = { cells: new Int32Array(count), inks: new Uint8Array(count) };
   for (let k = 0; k < count; k++) {
     shimmer.cells[k] = loose[k * step * 2];
     shimmer.inks[k] = loose[k * step * 2 + 1];
@@ -186,7 +173,22 @@ export function printRange({ pixels, width, height, skyline, near, spur, image, 
   return shimmer;
 }
 
-// How bright it is around here, on a coarse grid read back smoothly.
+// Those dots take their second ink now and then. The first is already baked, so only the
+// ones showing their second are drawn.
+export function drawShimmer(ctx, { cells, inks }, width, now) {
+  const paths = new Map();
+  for (let i = 0; i < cells.length; i++) {
+    if (flickerOffset(cells[i] * 0.0137, now, 1) < 0.24) continue;
+    if (!paths.has(inks[i])) paths.set(inks[i], new Path2D());
+    paths.get(inks[i]).rect(cells[i] % width, Math.floor(cells[i] / width), 1, 1);
+  }
+  for (const [ink, path] of paths) {
+    ctx.fillStyle = INKS[ink];
+    ctx.fill(path);
+  }
+}
+
+// Local average brightness, from a coarse grid.
 function neighbourhood(pixels, width, height) {
   const cell = Math.max(8, Math.round(width / 60));
   const w = Math.ceil(width / cell) + 1;
