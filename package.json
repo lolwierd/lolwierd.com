@@ -19,5 +19,11 @@
     "@lezer/highlight": "^1.2.3",
     "astro": "^7.2.2",
     "suncalc": "^2.0.1"
+  },
+  "overrides": {
+    "svgo@^4.1.0": {
+      "css-select": "^7.0.0",
+      "css-what": "^8.1.0"
+    }
   }
 }
